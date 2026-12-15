@@ -61,13 +61,12 @@
         "distance": "Self",
         "effects": [
           {
-            "effect": "The hulking brain [shifts](scc.v1:mcdm.heroes.v1/movement/shifting) up to 4 squares, ignoring difficu terrain.",
+            "effect": "The hulking brain [shifts](scc.v1:mcdm.heroes.v1/movement/shifting) up to 4 squares, ignoring [difficult terrain](scc.v1:mcdm.heroes.v1/movement/difficult-terrain).",
             "name": "Effect"
           }
         ],
         "feature_type": "ability",
         "icon": "👤",
-        "keywords": null,
         "name": "Lumber",
         "target": "Self",
         "type": "feature",
@@ -88,7 +87,6 @@
         ],
         "feature_type": "ability",
         "icon": "❗️",
-        "keywords": null,
         "name": "Brawny Buffe",
         "target": "Self",
         "trigger": "An ally voiceless talker within 5 squares takes damage from an enemy ability.",
@@ -322,7 +320,6 @@
         ],
         "feature_type": "ability",
         "icon": "❗️",
-        "keywords": null,
         "name": "Meat Shield",
         "target": "Self",
         "trigger": "The mindkiller takes damage.",
@@ -465,7 +462,6 @@
         ],
         "feature_type": "ability",
         "icon": "❗️",
-        "keywords": null,
         "name": "Tactical Reposition",
         "target": "Self",
         "trigger": "The artillerist takes damage.",

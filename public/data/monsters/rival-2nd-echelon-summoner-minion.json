@@ -63,8 +63,7 @@
     "speed": 5,
     "stability": 3,
     "stamina": "6 | 6 | 6",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/rival/2nd-echelon/summoner/minion/statblock/grave-knight.json": {
     "agility": 2,
@@ -131,8 +130,7 @@
     "speed": 6,
     "stability": 1,
     "stamina": "9 | 9",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/rival/2nd-echelon/summoner/minion/statblock/skeleton.json": {
     "agility": 3,
@@ -176,7 +174,6 @@
     "speed": 6,
     "stability": 0,
     "stamina": "3",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   }
 }

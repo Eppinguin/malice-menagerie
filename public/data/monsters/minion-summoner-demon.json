@@ -29,7 +29,6 @@
     ],
     "flavor": "These minor demons resemble larger pitlings. They can spit a nerve-numbing phlegm at long distance that makes it easy to catch their next meal.",
     "free_strike": 5,
-    "immunities": null,
     "intuition": -1,
     "keywords": [
       "Abyssal",
@@ -86,7 +85,6 @@
     ],
     "flavor": "This vaguely humanoid form is warped and distorted by a demon nestled inside them. They extend long tongues from multiple orifices to drag victims in close.",
     "free_strike": 2,
-    "immunities": null,
     "intuition": -1,
     "keywords": [
       "Abyssal",
@@ -170,7 +168,6 @@
     ],
     "flavor": "This cherubin creature is bloated and warped by demonic energy. The lights from their myriad eyes have all but gone out, now resembling pustules across their body.",
     "free_strike": 7,
-    "immunities": null,
     "intuition": 4,
     "keywords": [
       "Abyssal",
@@ -227,7 +224,6 @@
     ],
     "flavor": "Ensnarers knot and twist their bodies together to form heaving, heavy musilexes. They're compelled to drag everything in toward their body.",
     "free_strike": 5,
-    "immunities": null,
     "intuition": -1,
     "keywords": [
       "Abyssal",
@@ -295,7 +291,6 @@
     ],
     "flavor": "The gorrre demons evoke features of rhino and orangutan while clad in heavy armor. They've been utilized as jail guards by devils, as few prisoners can ever hope to outrun a monster with unlimited endurance.",
     "free_strike": 8,
-    "immunities": null,
     "intuition": -1,
     "keywords": [
       "Abyssal",
@@ -363,7 +358,6 @@
     ],
     "flavor": "A spewler's mouth makes up most of its size. They unleash torrents of acid and bile from their pitless stomachs before consuming their prey with bag-like maws.",
     "free_strike": 3,
-    "immunities": null,
     "intuition": 3,
     "keywords": [
       "Abyssal",
@@ -431,7 +425,6 @@
     ],
     "flavor": "Chimors have no true shape; their bodies restructure and change endlessly. Pieces of the chimor demon snap off inside their prey, causing their bodies to also restructure from the inside out.",
     "free_strike": 3,
-    "immunities": null,
     "intuition": 1,
     "keywords": [
       "Abyssal",
@@ -488,7 +481,6 @@
     ],
     "flavor": "The rasquine are skulking demons that shimmer in the light. They teleport into position before biting the necks of their prey.",
     "free_strike": 2,
-    "immunities": null,
     "intuition": -1,
     "keywords": [
       "Abyssal",
@@ -545,7 +537,6 @@
     ],
     "flavor": "Razors appear to be a diminutive variant of the ruinant demon. Their bodies are swift, tumbling mounds of scarred flesh and deadly claws.",
     "free_strike": 1,
-    "immunities": null,
     "intuition": -1,
     "keywords": [
       "Abyssal",
@@ -618,7 +609,6 @@
     ],
     "flavor": "The bengrul is an undulating heap of glass and flesh. They shatter pieces of themselves to disrupt senses and inflict grisly wounds on their prey.",
     "free_strike": 4,
-    "immunities": null,
     "intuition": -1,
     "keywords": [
       "Abyssal",
@@ -691,7 +681,6 @@
     ],
     "flavor": "It's difficult to identify the base nature of a vicisittante apart from an ever-changing mass of burning flesh. Any surface they touch immediately scars as the demon leaves parts of themselves behind.",
     "free_strike": 7,
-    "immunities": null,
     "intuition": 0,
     "keywords": [
       "Abyssal",
@@ -759,7 +748,6 @@
     ],
     "flavor": "The violents are lanky, oily bipeds with bright red flesh that contort and snap their bodies into unassuming objects. Their mimicry is particularly precise, to the point where it's unclear whether their victims die from the surprise or the violent transformation process first.",
     "free_strike": 4,
-    "immunities": null,
     "intuition": -1,
     "keywords": [
       "Abyssal",

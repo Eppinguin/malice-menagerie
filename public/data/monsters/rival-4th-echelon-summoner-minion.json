@@ -63,8 +63,7 @@
     "speed": 5,
     "stability": 5,
     "stamina": "10 | 10 | 10",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/rival/4th-echelon/summoner/minion/statblock/grave-knight.json": {
     "agility": 4,
@@ -131,8 +130,7 @@
     "speed": 6,
     "stability": 1,
     "stamina": "15 | 15",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/rival/4th-echelon/summoner/minion/statblock/skeleton.json": {
     "agility": 5,
@@ -176,8 +174,7 @@
     "speed": 6,
     "stability": 0,
     "stamina": "5",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/rival/4th-echelon/summoner/minion/statblock/zombie-titan.json": {
     "agility": -1,
@@ -243,7 +240,6 @@
     "speed": 4,
     "stability": 5,
     "stamina": "50",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   }
 }

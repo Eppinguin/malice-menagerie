@@ -116,8 +116,7 @@
     "speed": 6,
     "stability": 0,
     "stamina": "2",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/rival/1st-echelon/summoner/minion/statblock/zombie-lumberer.json": {
     "agility": -2,
@@ -172,7 +171,6 @@
     "speed": 5,
     "stability": 2,
     "stamina": "8 | 8",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   }
 }

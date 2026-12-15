@@ -143,7 +143,6 @@
         ],
         "feature_type": "ability",
         "icon": "👤",
-        "keywords": null,
         "name": "Buck",
         "target": "The horse's rider",
         "type": "feature",
@@ -1075,13 +1074,12 @@
         "distance": "Self",
         "effects": [
           {
-            "effect": "The zephyr [flies](scc.v1:mcdm.heroes.v1/movement/fly) up to their speed. If they don't end this movment on solid ground, they are [prone](scc.v1:mcdm.heroes.v1/condition/prone).",
+            "effect": "The zephyr [flies](scc.v1:mcdm.heroes.v1/movement/fly) up to their speed. If they don't end this movement on solid ground, they are [prone](scc.v1:mcdm.heroes.v1/condition/prone).",
             "name": "Effect"
           }
         ],
         "feature_type": "ability",
         "icon": "👤",
-        "keywords": null,
         "name": "Windwalk",
         "target": "Self",
         "type": "feature",

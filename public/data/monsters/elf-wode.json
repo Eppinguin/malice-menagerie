@@ -1199,7 +1199,7 @@
       {
         "effects": [
           {
-            "effect": "The wodenelg ignores [difficult terrain](scc.v1:mcdm.heroes.v1/movement/difficult-terrain) and doesn't provoke oppotunity attacks by moving."
+            "effect": "The wodenelg ignores [difficult terrain](scc.v1:mcdm.heroes.v1/movement/difficult-terrain) and doesn't provoke opportunity attacks by moving."
           }
         ],
         "feature_type": "trait",
@@ -1218,7 +1218,6 @@
         ],
         "feature_type": "ability",
         "icon": "👤",
-        "keywords": null,
         "name": "Where I End the Woods Begin",
         "target": "Self",
         "type": "feature",

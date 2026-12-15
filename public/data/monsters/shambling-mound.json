@@ -115,7 +115,6 @@
         ],
         "feature_type": "ability",
         "icon": "👤",
-        "keywords": null,
         "name": "Leech",
         "target": "Self",
         "type": "feature",

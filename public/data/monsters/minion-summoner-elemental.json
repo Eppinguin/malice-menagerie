@@ -52,8 +52,7 @@
     "speed": 5,
     "stability": 0,
     "stamina": "2",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/elemental/statblock/crux-of-ash.json": {
     "agility": -2,
@@ -111,8 +110,7 @@
     "speed": 5,
     "stability": 0,
     "stamina": "6 | 6",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/elemental/statblock/dancing-silk.json": {
     "agility": 2,
@@ -170,8 +168,7 @@
     "speed": 5,
     "stability": 0,
     "stamina": "4 | 4 | 4",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/elemental/statblock/desolation-of-sand.json": {
     "agility": 2,
@@ -239,8 +236,7 @@
     "speed": 5,
     "stability": 1,
     "stamina": "5 | 5",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/elemental/statblock/elemental-mote.json": {
     "agility": 0,
@@ -275,7 +271,6 @@
     ],
     "flavor": "This near-pure form of autonomous essence just barely maintains their form. They can shift their nature to match their surroundings.",
     "free_strike": 1,
-    "immunities": null,
     "intuition": 0,
     "keywords": [
       "Elemental"
@@ -296,8 +291,7 @@
     "speed": 5,
     "stability": 0,
     "stamina": "1",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/elemental/statblock/fire-plume.json": {
     "agility": 1,
@@ -352,8 +346,7 @@
     "speed": 5,
     "stability": 0,
     "stamina": "1",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/elemental/statblock/flow-of-magma.json": {
     "agility": -2,
@@ -426,8 +419,7 @@
     "speed": 5,
     "stability": 2,
     "stamina": "6 | 6",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/elemental/statblock/iron-reaver.json": {
     "agility": 4,
@@ -496,8 +488,7 @@
     "speed": 6,
     "stability": 0,
     "stamina": "10 | 10 | 10",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/elemental/statblock/knight-of-blood.json": {
     "agility": 2,
@@ -556,8 +547,7 @@
     "speed": 6,
     "stability": 0,
     "stamina": "16 | 16",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/elemental/statblock/light-of-the-sun.json": {
     "agility": 2,
@@ -633,8 +623,7 @@
     "speed": 6,
     "stability": 0,
     "stamina": "17 | 17",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/elemental/statblock/principle-of-the-swamp.json": {
     "agility": -2,
@@ -693,8 +682,7 @@
     "speed": 4,
     "stability": 0,
     "stamina": "5 | 5 | 5",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/elemental/statblock/quiet-of-snow.json": {
     "agility": 2,
@@ -768,8 +756,7 @@
     "speed": 5,
     "stability": 1,
     "stamina": "4 | 4 | 4",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/elemental/statblock/walking-boulder.json": {
     "agility": -2,
@@ -802,7 +789,6 @@
     ],
     "flavor": "These massive clods of animated stone roll upon smaller piles of rocks that could be perceived as limbs. Walking boulders are useful for taking up space and forming barricades.",
     "free_strike": 1,
-    "immunities": null,
     "intuition": 0,
     "keywords": [
       "Elemental (Earth)"
@@ -823,7 +809,6 @@
     "speed": 4,
     "stability": 0,
     "stamina": "3",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   }
 }

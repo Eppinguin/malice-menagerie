@@ -140,8 +140,7 @@
     "speed": 4,
     "stability": 0,
     "stamina": "4 | 4 | 4",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/undead/statblock/false-vampire.json": {
     "agility": 1,
@@ -197,8 +196,7 @@
     "speed": 6,
     "stability": 2,
     "stamina": "17 | 17",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/undead/statblock/grave-knight.json": {
     "agility": 1,
@@ -266,8 +264,7 @@
     "speed": 6,
     "stability": 1,
     "stamina": "6 | 6",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/undead/statblock/husk.json": {
     "agility": 0,
@@ -313,8 +310,7 @@
     "speed": 5,
     "stability": 1,
     "stamina": "3",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/undead/statblock/phantom-of-the-ripper.json": {
     "agility": 4,
@@ -386,8 +382,7 @@
     "speed": 6,
     "stability": 1,
     "stamina": "17 | 17",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/undead/statblock/phase-ghoul.json": {
     "agility": 3,
@@ -443,8 +438,7 @@
     "speed": 5,
     "stability": 0,
     "stamina": "5 | 5 | 5",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/undead/statblock/shrieker.json": {
     "agility": -2,
@@ -500,8 +494,7 @@
     "speed": 4,
     "stability": 0,
     "stamina": "1",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/undead/statblock/skeleton.json": {
     "agility": 0,
@@ -546,8 +539,7 @@
     "speed": 6,
     "stability": 0,
     "stamina": "2",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/undead/statblock/stalker-shade.json": {
     "agility": 1,
@@ -603,8 +595,7 @@
     "speed": 5,
     "stability": 1,
     "stamina": "6 | 6",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/undead/statblock/zombie-lumberer.json": {
     "agility": -2,
@@ -660,8 +651,7 @@
     "speed": 5,
     "stability": 0,
     "stamina": "8 | 8",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/undead/statblock/zombie-titan.json": {
     "agility": -3,
@@ -728,7 +718,6 @@
     "speed": 4,
     "stability": 0,
     "stamina": "40",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   }
 }

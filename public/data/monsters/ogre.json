@@ -370,7 +370,6 @@
         ],
         "feature_type": "ability",
         "icon": "❗️",
-        "keywords": null,
         "name": "Hrraaaaaagh!",
         "target": "Self",
         "trigger": "The juggernaut takes damage.",

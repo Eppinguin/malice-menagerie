@@ -340,7 +340,6 @@
         ],
         "feature_type": "ability",
         "icon": "👤",
-        "keywords": null,
         "name": "Surging Power",
         "target": "Self",
         "type": "feature",

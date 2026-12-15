@@ -454,7 +454,6 @@
         ],
         "feature_type": "ability",
         "icon": "👤",
-        "keywords": null,
         "name": "Poison the Blade",
         "target": "Self",
         "type": "feature",
@@ -582,7 +581,6 @@
         ],
         "feature_type": "ability",
         "icon": "❗️",
-        "keywords": null,
         "name": "Death Ward",
         "target": "Self or one ally",
         "trigger": "The target is targeted by a [strike](scc.v1:mcdm.heroes.v1/rule.combat/strike).",
@@ -603,7 +601,6 @@
       }
     ],
     "free_strike": 8,
-    "immunities": null,
     "intuition": 3,
     "keywords": [
       "Humanoid",
@@ -625,8 +622,7 @@
     "speed": 5,
     "stability": 0,
     "stamina": "180",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/rival/3rd-echelon/statblock/rival-tactician.json": {
     "agility": 1,

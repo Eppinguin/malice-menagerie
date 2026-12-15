@@ -3560,7 +3560,6 @@
     ],
     "feature_type": "ability",
     "flavor": "In your anger, you revert to a more bestial form.",
-    "keywords": null,
     "metadata": {
       "ability_type": "Triggered",
       "action_type": "[Triggered](scc.v1:mcdm.heroes.v1/rule.combat/triggered-action)",
@@ -3571,7 +3570,6 @@
       "flavor": "In your anger, you revert to a more bestial form.",
       "item_id": "furious-change",
       "item_name": "Furious Change",
-      "keywords": null,
       "level": 1,
       "scc": [
         "mcdm.heroes.v1/feature.ability.fury.level-1/furious-change"
@@ -3745,7 +3743,6 @@
     ],
     "feature_type": "ability",
     "flavor": "You are as elusive as a hummingbird.",
-    "keywords": null,
     "metadata": {
       "ability_type": "Triggered",
       "action_type": "[Triggered](scc.v1:mcdm.heroes.v1/rule.combat/triggered-action)",
@@ -3756,7 +3753,6 @@
       "flavor": "You are as elusive as a hummingbird.",
       "item_id": "unearthly-reflexes",
       "item_name": "Unearthly Reflexes",
-      "keywords": null,
       "level": 1,
       "scc": [
         "mcdm.heroes.v1/feature.ability.fury.level-1/unearthly-reflexes"
@@ -4160,7 +4156,6 @@
     ],
     "feature_type": "ability",
     "flavor": "A little poison goes a long way.",
-    "keywords": null,
     "metadata": {
       "action_type": "[Maneuver](scc.v1:mcdm.heroes.v1/rule.combat/turn)",
       "class": "shadow",
@@ -4170,7 +4165,6 @@
       "flavor": "A little poison goes a long way.",
       "item_id": "coat-the-blade",
       "item_name": "Coat the Blade",
-      "keywords": null,
       "level": 1,
       "scc": [
         "mcdm.heroes.v1/feature.ability.shadow.level-1/coat-the-blade"
@@ -4245,7 +4239,6 @@
     ],
     "feature_type": "ability",
     "flavor": "When an enemy attacks, you roll with the impact to reduce the harm.",
-    "keywords": null,
     "metadata": {
       "ability_type": "Triggered",
       "action_type": "[Triggered](scc.v1:mcdm.heroes.v1/rule.combat/triggered-action)",
@@ -4256,7 +4249,6 @@
       "flavor": "When an enemy attacks, you roll with the impact to reduce the harm.",
       "item_id": "defensive-roll",
       "item_name": "Defensive Roll",
-      "keywords": null,
       "level": 1,
       "scc": [
         "mcdm.heroes.v1/feature.ability.shadow.level-1/defensive-roll"
@@ -4331,7 +4323,6 @@
     ],
     "feature_type": "ability",
     "flavor": "Keep up the attack. Never give them a moment's grace.",
-    "keywords": null,
     "metadata": {
       "ability_type": "Triggered",
       "action_type": "Free [triggered](scc.v1:mcdm.heroes.v1/rule.combat/triggered-action)",
@@ -4342,7 +4333,6 @@
       "flavor": "Keep up the attack. Never give them a moment's grace.",
       "item_id": "hesitation-is-weakness",
       "item_name": "Hesitation Is Weakness",
-      "keywords": null,
       "level": 1,
       "scc": [
         "mcdm.heroes.v1/feature.ability.shadow.level-1/hesitation-is-weakness"
@@ -5874,7 +5864,6 @@
     ],
     "feature_type": "ability",
     "flavor": "Your years of practicing fencing and dancing pay off on the battlefield.",
-    "keywords": null,
     "metadata": {
       "action_type": "[Maneuver](scc.v1:mcdm.heroes.v1/rule.combat/turn)",
       "class": "troubadour",
@@ -5884,7 +5873,6 @@
       "flavor": "Your years of practicing fencing and dancing pay off on the battlefield.",
       "item_id": "star-power",
       "item_name": "Star Power",
-      "keywords": null,
       "level": 1,
       "scc": [
         "mcdm.heroes.v1/feature.ability.troubadour.level-1/star-power"
@@ -7865,7 +7853,6 @@
         }
       ],
       "feature_type": "ability",
-      "keywords": null,
       "metadata": {
         "action_type": "[Maneuver](scc.v1:mcdm.heroes.v1/rule.combat/turn)",
         "content": "\n| **-**       | **[Maneuver](scc.v1:mcdm.heroes.v1/rule.combat/turn)** |\n|-------------|-------------:|\n| **📏 Self** |  **🎯 Self** |\n\n**[Power Roll](scc.v1:mcdm.heroes.v1/rule.dice/power-roll) + [Might](scc.v1:mcdm.heroes.v1/rule.character/might) or [Agility](scc.v1:mcdm.heroes.v1/rule.character/agility):**\n\n- **≤11:** No effect.\n- **12-16:** You can escape the grab, but if you do, a creature who has you [grabbed](scc.v1:mcdm.heroes.v1/condition/grabbed) can make a [melee](scc.v1:mcdm.heroes.v1/rule.combat/melee) [free strike](scc.v1:mcdm.heroes.v1/feature.common.main-actions/free-strike) against you before you are no longer [grabbed](scc.v1:mcdm.heroes.v1/condition/grabbed).\n- **17+:** You are no longer [grabbed](scc.v1:mcdm.heroes.v1/condition/grabbed).\n\n**Effect:** You take a [bane](scc.v1:mcdm.heroes.v1/rule.dice/bane) on this maneuver if your [size](scc.v1:mcdm.heroes.v1/rule.character/size) is smaller than the size of the creature, object, or effect that has you [grabbed](scc.v1:mcdm.heroes.v1/condition/grabbed).\n\nSee [Conditions](scc.v1:mcdm.heroes.v1/rule.combat/condition) in Chapter 5: [Classes](scc.v1:mcdm.heroes.v1/chapter/classes) for information on the [grabbed](scc.v1:mcdm.heroes.v1/condition/grabbed) [condition](scc.v1:mcdm.heroes.v1/rule.combat/condition).",
@@ -7873,7 +7860,6 @@
         "feature_type": "ability",
         "item_id": "escape-grab",
         "item_name": "Escape Grab",
-        "keywords": null,
         "target": "Self",
         "type": "feature/ability/common"
       },

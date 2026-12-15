@@ -134,7 +134,6 @@
         ],
         "feature_type": "ability",
         "icon": "❗️",
-        "keywords": null,
         "name": "Tearing Recoil",
         "target": "Special",
         "trigger": "A tongue takes damage that doesn't reduce it to 0 [Stamina](scc.v1:mcdm.heroes.v1/rule.health/stamina).",

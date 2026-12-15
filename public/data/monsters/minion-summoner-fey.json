@@ -63,8 +63,7 @@
     "speed": 6,
     "stability": 0,
     "stamina": "17 | 17",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/fey/statblock/nixie-hemloche.json": {
     "agility": 0,
@@ -107,7 +106,6 @@
     ],
     "flavor": "Hemloches are spotted nixies whose long, wavy hair endlessly bobs and flows into the water surrounding them. Any sailor caught in a whirlpool created by hemloches knows that their ship won't survive the encounter.",
     "free_strike": 3,
-    "immunities": null,
     "intuition": 3,
     "keywords": [
       "Fey"
@@ -128,8 +126,7 @@
     "speed": 6,
     "stability": 0,
     "stamina": "4 | 4 | 4",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/fey/statblock/nixie-soakreed.json": {
     "agility": -1,
@@ -172,7 +169,6 @@
     ],
     "flavor": "These nixies are especially tiny. Their hair grows longer than their bodies and curls into reeds. The water soakreeds swim in tends to turn thick and cling to surfaces.",
     "free_strike": 1,
-    "immunities": null,
     "intuition": 2,
     "keywords": [
       "Fey"
@@ -193,8 +189,7 @@
     "speed": 5,
     "stability": 0,
     "stamina": "1",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/fey/statblock/pixie-belladonix.json": {
     "agility": 2,
@@ -265,8 +260,7 @@
     "speed": 6,
     "stability": 0,
     "stamina": "16 | 16",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/fey/statblock/pixie-bellringer.json": {
     "agility": 1,
@@ -309,7 +303,6 @@
     ],
     "flavor": "The bellringers are glowing pixies that jingle as they fly. Historically, these pixies worked alongside bowman to ensure their arrows struck true.",
     "free_strike": 1,
-    "immunities": null,
     "intuition": 0,
     "keywords": [
       "Fey"
@@ -330,8 +323,7 @@
     "speed": 5,
     "stability": 0,
     "stamina": "2",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/fey/statblock/pixie-hydrain.json": {
     "agility": 0,
@@ -402,8 +394,7 @@
     "speed": 5,
     "stability": 0,
     "stamina": "5 | 5",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/fey/statblock/pixie-loftlilly.json": {
     "agility": 1,
@@ -458,8 +449,7 @@
     "speed": 5,
     "stability": 0,
     "stamina": "5 | 5",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/fey/statblock/pixie-rosenthall.json": {
     "agility": 2,
@@ -507,7 +497,6 @@
     ],
     "flavor": "The collective of blood-eyed pixie warriors that make up a rosenthall are also known as rosies. It's said that some rosenthall armies contain thousands of pixies and can span half the length of a wode.",
     "free_strike": 3,
-    "immunities": null,
     "intuition": 0,
     "keywords": [
       "Fey",
@@ -529,8 +518,7 @@
     "speed": 6,
     "stability": 1,
     "stamina": "5 | 5 | 5",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/fey/statblock/sprite-dandeknight.json": {
     "agility": 0,
@@ -573,7 +561,6 @@
     ],
     "flavor": "Dandeknights are sprite warriors whose dragonfly wingbeats emit a tonal drone. They're usually clad in tassels that shift color as they swing their weapons.",
     "free_strike": 1,
-    "immunities": null,
     "intuition": -1,
     "keywords": [
       "Fey"
@@ -594,8 +581,7 @@
     "speed": 6,
     "stability": 0,
     "stamina": "2",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/fey/statblock/sprite-foxglow.json": {
     "agility": 3,
@@ -661,8 +647,7 @@
     "speed": 8,
     "stability": 0,
     "stamina": "5 | 5 | 5",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/fey/statblock/sprite-olyender.json": {
     "agility": 3,
@@ -705,7 +690,6 @@
     ],
     "flavor": "These brawny sprites wear heavy beetle armor and have a halo hovering away from their backs where their wings used to be. The faster the halo spins, the more power the olyender generates, enabling them to stand toe to toe with giants.",
     "free_strike": 8,
-    "immunities": null,
     "intuition": 1,
     "keywords": [
       "Fey"
@@ -726,8 +710,7 @@
     "speed": 6,
     "stability": 0,
     "stamina": "17 | 17",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/minion/summoner/fey/statblock/sprite-orchiguard.json": {
     "agility": 0,
@@ -759,7 +742,6 @@
     ],
     "flavor": "The orchiguard is a sprite surrounded by a wheel of shields. They are usually crushed by the pressures of their own impenetrable defenses before ever being felled by enemy hands.",
     "free_strike": 4,
-    "immunities": null,
     "intuition": -1,
     "keywords": [
       "Fey"
@@ -780,7 +762,6 @@
     "speed": 6,
     "stability": 2,
     "stamina": "8 | 8",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   }
 }

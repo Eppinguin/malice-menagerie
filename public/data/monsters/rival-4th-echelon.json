@@ -452,7 +452,6 @@
         ],
         "feature_type": "ability",
         "icon": "👤",
-        "keywords": null,
         "name": "Envenomed Steel",
         "target": "Self",
         "type": "feature",
@@ -574,7 +573,6 @@
         ],
         "feature_type": "ability",
         "icon": "❗️",
-        "keywords": null,
         "name": "Death Strikes Back",
         "target": "Self or one ally",
         "trigger": "The target is targeted by a [strike](scc.v1:mcdm.heroes.v1/rule.combat/strike).",
@@ -619,8 +617,7 @@
     "speed": 5,
     "stability": 0,
     "stamina": "220",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/rival/4th-echelon/statblock/rival-tactician.json": {
     "agility": 2,

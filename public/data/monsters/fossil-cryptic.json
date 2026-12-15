@@ -125,7 +125,6 @@
         ],
         "feature_type": "ability",
         "icon": "❗️",
-        "keywords": null,
         "name": "Dissipate",
         "target": "Self",
         "trigger": "The cryptic takes damage.",

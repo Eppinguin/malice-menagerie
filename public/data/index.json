@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-10-18T22:50:05Z",
+  "generatedAt": "2026-12-12T19:45:22Z",
   "upstream": {
     "owner": "SteelCompendium",
     "name": "data-unified",
     "ref": "main",
-    "sha": "bdb12093b1d07bf8674453796eac907a09dd7dd3"
+    "sha": "9638b880ca1c01886d5815d3fbe7315237fe7d02"
   },
   "counts": {
     "statblocks": 527,

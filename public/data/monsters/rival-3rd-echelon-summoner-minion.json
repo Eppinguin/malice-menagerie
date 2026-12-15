@@ -63,8 +63,7 @@
     "speed": 5,
     "stability": 4,
     "stamina": "8 | 8 | 8",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/rival/3rd-echelon/summoner/minion/statblock/false-vampire.json": {
     "agility": 2,
@@ -119,8 +118,7 @@
     "speed": 6,
     "stability": 2,
     "stamina": "22 | 22",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/rival/3rd-echelon/summoner/minion/statblock/skeleton.json": {
     "agility": 4,
@@ -164,8 +162,7 @@
     "speed": 6,
     "stability": 0,
     "stamina": "4",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   },
   "en/unified/json/monster/rival/3rd-echelon/summoner/minion/statblock/zombie-lumberer.json": {
     "agility": 0,
@@ -220,7 +217,6 @@
     "speed": 5,
     "stability": 4,
     "stamina": "14 | 14",
-    "type": "statblock",
-    "weaknesses": null
+    "type": "statblock"
   }
 }
