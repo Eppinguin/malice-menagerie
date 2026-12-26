@@ -1,6 +1,6 @@
 import { readLabelConditions } from "./conditionLabels.ts";
 import { conditionFromLabel, sameConditions } from "../../shared/obr/conditionLabels.ts";
-import { readRingsInitiative } from "./rings.ts";
+import { readRingsInitiative, readTurnTokens } from "./rings.ts";
 import { conditionSyncMode } from "./settings.ts";
 import OBR, { type Item, type Metadata, type Player } from "@owlbear-rodeo/sdk";
 import { withRateLimitRetry } from "./requests.ts";
@@ -10,7 +10,9 @@ import {
   TOKEN_METADATA_KEY,
   type CombatantUpdate,
   type SceneSummary,
+  type HeroTurnsRequest,
   type StatblockRef,
+  type TurnToken,
 } from "../../shared/obr/protocol.ts";
 import {
   boundedName,
@@ -66,6 +68,9 @@ export class SceneObserver {
   private groups: SeamusMinionGroup[] = [];
   private metadata: Metadata = {};
   private initiativeBaseline = "";
+  /** Kept apart from ours: a hero's turn spent in Rings while we were writing
+   * must still be reported afterwards. */
+  private turnTokensBaseline: TurnToken[] | null = null;
   private baseline = new Map<string, ObservedState>();
   private encounterId: string | null = null;
   private sceneId: string | null = null;
@@ -128,6 +133,7 @@ export class SceneObserver {
           this.groups = [];
           this.metadata = {};
           this.initiativeBaseline = "";
+          this.turnTokensBaseline = null;
           this.baseline.clear();
           if (this.timer !== undefined) clearTimeout(this.timer);
           this.timer = undefined;
@@ -160,6 +166,7 @@ export class SceneObserver {
     if (this.encounterId === encounterId) return;
     this.encounterId = encounterId;
     this.selectionKey = "";
+    this.turnTokensBaseline = null;
     if (!encounterId) {
       this.baseline.clear();
       this.initiativeBaseline = "";
@@ -230,6 +237,7 @@ export class SceneObserver {
       this.initiativeBaseline = this.ringsEnabled()
         ? JSON.stringify(readRingsInitiative(items, metadata, this.encounterId))
         : "";
+      this.turnTokensBaseline ??= readTurnTokens(items);
       if (includeCombatants) this.baseline = this.observed(items, this.groups);
       const identity = await getSceneIdentity();
       if (!this.started || generation !== this.sceneGeneration) return;
@@ -260,6 +268,17 @@ export class SceneObserver {
         this.onSceneLost("The new scene could not be read.");
       }
     }
+  }
+
+  /** Our own hero turns, so they aren't echoed; anything else still is. */
+  markHeroTurnsWritten(turns: HeroTurnsRequest["turns"]): void {
+    const spent = new Map(turns.map((entry) => [entry.tokenId, entry.spent]));
+    this.turnTokensBaseline =
+      this.turnTokensBaseline?.map((token) =>
+        spent.has(token.tokenId)
+          ? { ...token, turnsTaken: spent.get(token.tokenId) ? token.turns : 0 }
+          : token,
+      ) ?? null;
   }
 
   /** Record a value this extension just wrote, so it is not echoed back. */
@@ -320,6 +339,13 @@ export class SceneObserver {
         this.emit("INITIATIVE_UPDATED", { sceneId: this.sceneId, initiative });
       }
       this.initiativeBaseline = signature;
+      // After the round, which gives heroes a fresh turn. Not tied to a linked
+      // monster: players often roll into Rings before the monsters arrive.
+      const tokens = readTurnTokens(this.items);
+      if (JSON.stringify(tokens) !== JSON.stringify(this.turnTokensBaseline)) {
+        this.turnTokensBaseline = tokens;
+        this.emit("TURN_TOKENS_UPDATED", { sceneId: this.sceneId, tokens });
+      }
     }
     const next = this.observed(this.items, this.groups);
     for (const [instanceId, state] of next) {

@@ -7,6 +7,15 @@ export interface Party {
   bonusMalice: number;
 }
 
+/** One hero in the Run list: a name, a turn and conditions. Players keep
+    their own Stamina. */
+export interface Hero {
+  /** "" until the Director names them; shown as "Hero 1", "Hero 2", … */
+  name: string;
+  acted: boolean;
+  conditions: string[];
+}
+
 export interface Group {
   id: string;
   name: string;
@@ -76,6 +85,8 @@ export interface CombatState {
 
 export type SectionName = "encounters" | "negotiations";
 export type EncounterView = "builder" | "combat";
+/** How Run lays out the fight: statblock columns, or one list by group. */
+export type RunLayout = "board" | "list";
 export type ViewName = "builder" | "combat" | "talk";
 export type SortKey = "name" | "level" | "ev";
 export type FacetKey = "roles" | "sizes" | "keywords";
@@ -86,6 +97,9 @@ export interface UIState {
   search: string;
   maliceDockOpen: boolean;
   watchOpen: boolean;
+  runLayout: RunLayout;
+  /** The Run list shows the heroes under the groups. */
+  listHeroes: boolean;
   maliceLibraryOpen: boolean;
   sort: SortKey;
   filtersOpen: boolean;
@@ -195,6 +209,9 @@ export interface Encounter {
   /** The lens (Prep/Run) this encounter was last left on. */
   view: EncounterView;
   party: Party;
+  /** Heroes by seat. `party.heroes` is the count: a missing seat reads as an
+      unnamed hero, and seats past the count are kept but not shown. */
+  heroes?: Hero[];
   groups: Group[];
   activePrepGroupId: string;
   items: EncounterItem[];

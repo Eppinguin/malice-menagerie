@@ -54,6 +54,7 @@ export function applyInitiative(encounter: Encounter, incoming: InitiativeState)
       instance.turnsTaken = 0;
       instance.reactions = [];
     }
+    for (const hero of encounter.heroes ?? []) hero.acted = false;
   }
   for (const update of incoming.combatants) {
     const instance = combat.instances.find((instance) => instance.id === update.instanceId);

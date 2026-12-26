@@ -36,11 +36,11 @@ import {
 import { PenLoop } from "../Pen.tsx";
 import { CaretIcon, CloseIcon, ExternalIcon, PencilIcon, PlusIcon, ShareIcon } from "../Icons.tsx";
 
-function costLabel(feature: MaliceFeature): string {
+export function costLabel(feature: MaliceFeature): string {
   return (feature.costText || String(feature.cost || "—")).replace(/\s*Malice/i, "");
 }
 
-function MaliceEffect({
+export function MaliceEffect({
   feature,
   effect,
   effectIndex,
@@ -321,13 +321,27 @@ function AvailableItem({ feature }: { feature: MaliceFeature }) {
   );
 }
 
+/** Pick the encounter's opening set as soon as its statblocks are in. */
+export function useMaliceAutoPick(groups: MaliceGroup[]) {
+  const ready = maliceSelectionReady.value;
+  useEffect(() => {
+    if (ready) ensureMaliceSelection();
+  }, [ready, groups]);
+}
+
+/** The encounter's chosen Malice features, in the order they were chosen. */
+export function selectedMalice(groups: MaliceGroup[]): MaliceFeature[] {
+  const byId = new Map(allRelevantMaliceFeatures(groups).map((feature) => [feature.id, feature]));
+  return activeEncounter()
+    .combat.selectedMaliceFeatureIds.map((id) => byId.get(id))
+    .filter((feature): feature is MaliceFeature => feature !== undefined);
+}
+
 export function MaliceDock({ mode = "combat" }: { mode?: "combat" | "prep" } = {}) {
   const groups = relevantMaliceGroups();
   const status = maliceLoadStatus.value;
   const selectionReady = maliceSelectionReady.value;
-  useEffect(() => {
-    if (selectionReady) ensureMaliceSelection();
-  }, [selectionReady, groups]);
+  useMaliceAutoPick(groups);
   const notice =
     !selectionReady || !groups.length ? (
       <div class="malice-empty-bar">
@@ -360,13 +374,7 @@ export function MaliceDock({ mode = "combat" }: { mode?: "combat" | "prep" } = {
   if (!groups.length) return notice;
 
   const interactive = mode === "combat";
-  const selectedIds = activeEncounter().combat.selectedMaliceFeatureIds;
-  const featureMap = new Map(
-    allRelevantMaliceFeatures(groups).map((feature) => [feature.id, feature]),
-  );
-  const selected = selectedIds
-    .map((id) => featureMap.get(id))
-    .filter((feature): feature is MaliceFeature => feature !== undefined);
+  const selected = selectedMalice(groups);
   const selectedSet = new Set(selected.map((feature) => feature.id));
   const availableGroups: MaliceGroup[] = groups
     .map((group) => ({

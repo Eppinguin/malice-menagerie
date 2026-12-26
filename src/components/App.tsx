@@ -34,6 +34,7 @@ import {
   toggleSidebar,
   undoLabel,
   undoStep,
+  turnTally,
 } from "../store.ts";
 import { sourceSnapshot } from "../data.ts";
 import type { ComponentType } from "preact";
@@ -343,9 +344,7 @@ function MobileNav() {
 function CombatControls() {
   const enc = activeEncounter();
   const combat = enc.combat;
-  // Counted in turns, so a solo's second turn keeps the round open.
-  const acted = combat.instances.reduce((sum, instance) => sum + instance.turnsTaken, 0);
-  const total = combat.instances.reduce((sum, instance) => sum + instance.turns, 0);
+  const { taken: acted, turns: total } = turnTally();
   const nextGain = enc.party.heroes + combat.round + 1;
   const undoGain = enc.party.heroes + combat.round;
   const atStart = combat.round <= 1;

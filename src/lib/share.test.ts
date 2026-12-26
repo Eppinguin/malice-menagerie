@@ -54,6 +54,8 @@ function makeEmptyState(): AppState {
       search: "",
       maliceDockOpen: true,
       watchOpen: true,
+      runLayout: "board",
+      listHeroes: false,
       maliceLibraryOpen: false,
       sort: "name",
       filtersOpen: false,
@@ -113,6 +115,24 @@ describe("share bundles, link encoding, and conflict-safe imports", () => {
     expect(decoded.bundle.encounters?.[0]?.name).toBe("Sunken Mill Ambush");
     expect(decoded.bundle.monsters?.[0]?.name).toBe("Ashbone Reaver");
     expect(decoded.bundle.malice?.[0]?.name).toBe("Cinder Wake");
+  });
+
+  it("never shares the players' names, and keeps the Director's own on update", () => {
+    const app = makeEmptyState();
+    const enc = app.encounters[0]!;
+    enc.heroes = [{ name: "Korrin", acted: true, conditions: ["Slowed"] }];
+    const bundle = buildEncounterBundle(enc, [], [], { includeCombat: true });
+    expect(JSON.stringify(bundle)).not.toContain("Korrin");
+    expect(analyzeImportBundle(bundle, app).items[0]!.status).toBe("identical");
+    const decisions = new Map<string, ImportDecision>([[itemKey("encounter", enc.id), "update"]]);
+    applyImportToAppState(
+      app,
+      bundle,
+      decisions,
+      (raw) => raw as Encounter,
+      (raw) => raw as Negotiation,
+    );
+    expect(app.encounters[0]!.heroes?.[0]!.name).toBe("Korrin");
   });
 
   it("remaps copied homebrew monster & custom Malice IDs inside imported encounters (preserving @level)", () => {

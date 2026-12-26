@@ -9,6 +9,7 @@ import {
   redoLabel,
   redoStep,
   removeActiveEffect,
+  setRunLayout,
   state,
   toggleMaliceDock,
   toggleQuickAdd,
@@ -17,8 +18,18 @@ import {
 } from "../../store.ts";
 import { MaliceDock } from "./MaliceDock.tsx";
 import { CombatBoard, GroupFilterBar } from "./CombatBoard.tsx";
-import { TriggerWatch } from "./Watch.tsx";
-import { CaretIcon, CloseIcon, PlusIcon, RedoIcon, UndoIcon } from "../Icons.tsx";
+import { EncounterList, showFeature } from "./EncounterList.tsx";
+import { useMaliceStrip } from "./MaliceStrip.tsx";
+import { TriggerWatch, VillainTrack } from "./Watch.tsx";
+import {
+  BoardIcon,
+  CaretIcon,
+  CloseIcon,
+  ListIcon,
+  PlusIcon,
+  RedoIcon,
+  UndoIcon,
+} from "../Icons.tsx";
 import { PenRing, PenStrike } from "../Pen.tsx";
 
 function ActiveEffects() {
@@ -44,17 +55,116 @@ function ActiveEffects() {
   );
 }
 
-export function CombatView({ active }: { active: boolean }) {
-  const maliceOpen = state.value.ui.maliceDockOpen;
-  const selectedCount = activeEncounter().combat.selectedMaliceFeatureIds.length;
+function StripTools() {
   const drawerOpen = quickAddOpen.value;
   return (
+    <div class="run-strip-tools">
+      <div class="history-controls" role="group" aria-label="Undo and redo">
+        <button
+          class="icon-button"
+          disabled={!canUndo.value}
+          aria-label={canUndo.value ? `Undo: ${undoLabel.value}` : "Nothing to undo"}
+          title={canUndo.value ? `Undo: ${undoLabel.value} (Ctrl/Cmd+Z)` : "Nothing to undo"}
+          onClick={undoStep}
+        >
+          <UndoIcon />
+        </button>
+        <button
+          class="icon-button"
+          disabled={!canRedo.value}
+          aria-label={canRedo.value ? `Redo: ${redoLabel.value}` : "Nothing to redo"}
+          title={canRedo.value ? `Redo: ${redoLabel.value} (Ctrl+Y)` : "Nothing to redo"}
+          onClick={redoStep}
+        >
+          <RedoIcon />
+        </button>
+      </div>
+      <button
+        class={`secondary compact-button quick-add-trigger ${drawerOpen ? "active" : ""}`}
+        aria-expanded={drawerOpen}
+        aria-controls="quickAddDrawer"
+        title="Add or trim monsters (/)"
+        onClick={toggleQuickAdd}
+      >
+        <PlusIcon />
+        <span>Add</span>
+      </button>
+    </div>
+  );
+}
+
+/** Statblock columns or the group list: one fight, two ways to read it. */
+function LayoutSwitch() {
+  const layout = state.value.ui.runLayout;
+  return (
+    <div class="lens-switch layout-switch" role="group" aria-label="Run layout">
+      <button
+        type="button"
+        class={layout === "board" ? "active" : undefined}
+        aria-pressed={layout === "board"}
+        title="Board: statblocks side by side"
+        onClick={() => setRunLayout("board")}
+      >
+        <BoardIcon />
+        <span>Board</span>
+      </button>
+      <button
+        type="button"
+        class={layout === "list" ? "active" : undefined}
+        aria-pressed={layout === "list"}
+        title="List: creatures by activation group"
+        onClick={() => setRunLayout("list")}
+      >
+        <ListIcon />
+        <span>List</span>
+      </button>
+    </div>
+  );
+}
+
+export function CombatView({ active }: { active: boolean }) {
+  const layout = state.value.ui.runLayout;
+  return (
     <section class={`view combat-view ${active ? "active" : ""}`}>
+      {layout === "list" ? <ListRun /> : <BoardRun />}
+    </section>
+  );
+}
+
+/** The list's strip carries the Malice features themselves; the second line
+    is there only while an effect runs or a villain action exists. */
+function ListRun() {
+  const malice = useMaliceStrip();
+  return (
+    <>
+      <div class="encounter-dock malice-dock list-dock">
+        <header class="run-strip">
+          <LayoutSwitch />
+          {malice.line}
+          <StripTools />
+        </header>
+        {malice.body}
+        <div class="list-strip-extra">
+          <ActiveEffects />
+          <VillainTrack onShow={showFeature} />
+        </div>
+      </div>
+      <EncounterList />
+    </>
+  );
+}
+
+function BoardRun() {
+  const maliceOpen = state.value.ui.maliceDockOpen;
+  const selectedCount = activeEncounter().combat.selectedMaliceFeatureIds.length;
+  return (
+    <>
       {/* One strip over the board: the Malice toggle, live effects, group
           filter, and board utilities (Undo/Redo, + Add) share a line, keeping
           the running head clear for round/Malice rhythm. */}
       <div class={`encounter-dock malice-dock ${maliceOpen ? "open" : "closed"}`}>
         <header class="run-strip">
+          <LayoutSwitch />
           <div class="malice-dock-header">
             <button
               class="malice-dock-toggle"
@@ -84,38 +194,7 @@ export function CombatView({ active }: { active: boolean }) {
           </div>
           <ActiveEffects />
           <GroupFilterBar />
-          <div class="run-strip-tools">
-            <div class="history-controls" role="group" aria-label="Undo and redo">
-              <button
-                class="icon-button"
-                disabled={!canUndo.value}
-                aria-label={canUndo.value ? `Undo: ${undoLabel.value}` : "Nothing to undo"}
-                title={canUndo.value ? `Undo: ${undoLabel.value} (Ctrl/Cmd+Z)` : "Nothing to undo"}
-                onClick={undoStep}
-              >
-                <UndoIcon />
-              </button>
-              <button
-                class="icon-button"
-                disabled={!canRedo.value}
-                aria-label={canRedo.value ? `Redo: ${redoLabel.value}` : "Nothing to redo"}
-                title={canRedo.value ? `Redo: ${redoLabel.value} (Ctrl+Y)` : "Nothing to redo"}
-                onClick={redoStep}
-              >
-                <RedoIcon />
-              </button>
-            </div>
-            <button
-              class={`secondary compact-button quick-add-trigger ${drawerOpen ? "active" : ""}`}
-              aria-expanded={drawerOpen}
-              aria-controls="quickAddDrawer"
-              title="Add or trim monsters (/)"
-              onClick={toggleQuickAdd}
-            >
-              <PlusIcon />
-              <span>Add</span>
-            </button>
-          </div>
+          <StripTools />
         </header>
         {maliceOpen ? (
           <div class="malice-dock-body">
@@ -125,6 +204,6 @@ export function CombatView({ active }: { active: boolean }) {
       </div>
       <TriggerWatch />
       <CombatBoard />
-    </section>
+    </>
   );
 }

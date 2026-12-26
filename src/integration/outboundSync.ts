@@ -14,6 +14,7 @@ import {
   replaceSceneMappings,
   type ImportPlan,
 } from "./identity.ts";
+import { createHeroTurnSync } from "./heroTurns.ts";
 import { applyInitiative, desiredInitiative } from "./initiative.ts";
 import {
   LIMITS,
@@ -23,6 +24,7 @@ import {
   type InitiativeState,
   type StatblockRef,
   type TokenMapping,
+  type TurnToken,
   type UpdatesResponse,
 } from "../../shared/obr/protocol.ts";
 import { resolveStatblockRef } from "./statblocks.ts";
@@ -36,6 +38,7 @@ import {
   owlbearConnection,
   owlbearSelectedInstanceId,
   owlbearStore,
+  owlbearTurnTokens,
   setConnection,
   syncLinkedInstancesCount,
 } from "./state.ts";
@@ -80,6 +83,9 @@ export function createOutboundSync(options: {
   let initiativeSyncVersion = 0;
   let initiativeRetryAfter = 0;
   let initiativeScope = "";
+  const heroTurns = createHeroTurnSync();
+  let heroTurnsTimer: ReturnType<typeof setTimeout> | undefined;
+  let heroTurnFailures = 0;
 
   // A reconnect may replace the transport, but it must not replace local edits.
   // Separate baselines also prevent edits from leaking into another scene.
@@ -239,6 +245,53 @@ export function createOutboundSync(options: {
       if (initiativeSendingFor === active) initiativeSendingFor = null;
       if (!invalidPayload && options.getConnection() === active) scheduleDiff();
     }
+  }
+
+  /** Never held back by our own pending edits: those don't touch a hero's token. */
+  function receiveHeroTurns(tokens: TurnToken[]): void {
+    const sceneId = activeSceneId();
+    owlbearTurnTokens.value = sceneId ? { sceneId, tokens } : null;
+    const changes = heroTurns.receive(activeEncounter(), tokens);
+    if (!state.value.ui.listHeroes || !changes.length) return;
+    mutateApp((app) => {
+      const target = app.encounters.find((entry) => entry.id === app.activeEncounterId);
+      if (!target) return;
+      for (const { hero, acted } of changes) hero.acted = acted;
+      target.updatedAt = Date.now();
+    });
+  }
+
+  function scheduleHeroTurns(delay: number): void {
+    heroTurnsTimer ??= setTimeout(() => {
+      heroTurnsTimer = undefined;
+      void flushHeroTurns();
+    }, delay);
+  }
+
+  async function flushHeroTurns(): Promise<void> {
+    const active = options.getConnection();
+    const sceneId = activeSceneId();
+    // Reconnecting reports the tokens again, which starts this over.
+    if (!active || !outboundReady || !sceneId) return;
+    if (owlbearBusy.value) return scheduleHeroTurns(500);
+    const turns = heroTurns.take();
+    if (!turns) return;
+    let delay = 0;
+    try {
+      await active.client.request("SET_HERO_TURNS", { expectedSceneId: sceneId, turns }, 45_000);
+      heroTurns.sent();
+      heroTurnFailures = 0;
+    } catch (error) {
+      heroTurnFailures += 1;
+      const retry = heroTurnFailures < 3;
+      heroTurns.failed(retry);
+      if (retry) delay = 5_000;
+      else heroTurnFailures = 0;
+      const message = error instanceof Error ? error.message : "Could not sync hero turns.";
+      if (options.getConnection() === active) setConnection({ lastError: message });
+      log(`Hero turn sync failed: ${message}`);
+    }
+    scheduleHeroTurns(delay);
   }
 
   function receiveInitiative(initiative: InitiativeState, initial = false): void {
@@ -844,6 +897,16 @@ export function createOutboundSync(options: {
   }
 
   function installSyncDriver(): void {
+    effect(() => {
+      const { ui } = state.value;
+      const { status, settings } = owlbearConnection.value;
+      const seen = owlbearTurnTokens.value;
+      if (!ui.listHeroes || settings?.ringsSync === false) return heroTurns.forget();
+      if (!seen || seen.sceneId !== activeSceneId()) return;
+      if (heroTurns.collect(activeEncounter(), seen.tokens) && status === "connected")
+        scheduleHeroTurns(150);
+    });
+
     let encounterId = activeEncounter().id;
     let knownEncounters = new Set(state.peek().encounters.map((entry) => entry.id));
     let lastEncounterDataSig = "";
@@ -941,6 +1004,7 @@ export function createOutboundSync(options: {
     scheduleDiff,
     installSyncDriver,
     receiveInitiative,
+    receiveHeroTurns,
     applyObservedForCurrentEncounter,
     applyImportResult,
     applyExternalUpdate,

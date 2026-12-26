@@ -26,6 +26,7 @@ import {
   toggleConditionPicker,
   setLaneLevel,
   toast,
+  turnTally,
 } from "../../store.ts";
 import { LaneHeader, StatblockBody } from "../Statblock.tsx";
 import { abilityMarks } from "./Watch.tsx";
@@ -78,7 +79,7 @@ const along = (p: number) => `calc(${TRACK_INSET}px + (100% - ${TRACK_INSET * 2}
  * has to rest a moment first, and the handle lifts to meet it. A finger
  * that is moving on through goes on scrolling or turning the page.
  */
-function StaminaTrack({
+export function StaminaTrack({
   id,
   name,
   current,
@@ -306,7 +307,7 @@ function StaminaTrack({
 }
 
 /** One box per turn this round. Most creatures get one; solos get two (Ajax three). */
-function TurnBoxes({ instance }: { instance: CombatInstance }) {
+export function TurnBoxes({ instance }: { instance: CombatInstance }) {
   const { turns, turnsTaken, name } = instance;
   return (
     <div
@@ -337,7 +338,7 @@ function TurnBoxes({ instance }: { instance: CombatInstance }) {
 /** Adds a condition: a printed control on the name line, directly above the
     conditions it adds, so a creature with nothing on it costs the card no
     extra row. On a very narrow slip the word gives way to the plus. */
-function ConditionAdd({ instanceId, name }: { instanceId: string; name: string }) {
+export function ConditionAdd({ instanceId, name }: { instanceId: string; name: string }) {
   return (
     <button
       class="condition-add"
@@ -349,6 +350,73 @@ function ConditionAdd({ instanceId, name }: { instanceId: string; name: string }
       <PlusIcon />
       <span class="condition-add-label">Condition</span>
     </button>
+  );
+}
+
+/** Ringed conditions. Hover or focus reads the condition's rule on the shared
+    preview card; a click crosses it off. */
+export function ConditionChips({
+  id,
+  conditions,
+  onRemove,
+}: {
+  /** Keeps each ring's hand-drawn shape. */
+  id: string;
+  conditions: string[];
+  onRemove: (condition: string) => void;
+}) {
+  return (
+    <>
+      {conditions.map((condition) => {
+        const info = conditionInfo(condition);
+        return (
+          <button
+            key={condition}
+            class="condition-chip"
+            data-rule-preview={info ? "" : undefined}
+            data-rule-path={info?.path}
+            data-rule-url={info ? sourceUrl(info.path) : undefined}
+            title={info ? undefined : "Tap to cross it off."}
+            onClick={() => onRemove(condition)}
+          >
+            <span class="condition-name">
+              {condition}
+              <PenStrike seed={`${id}:${condition}:strike`} />
+            </span>
+            <CloseIcon />
+            <PenRing seed={`${id}:${condition}`} />
+          </button>
+        );
+      })}
+    </>
+  );
+}
+
+/** Every condition in the book, open under whoever "+ Condition" was tapped for. */
+export function ConditionPicker({
+  id,
+  onPick,
+}: {
+  id: string;
+  onPick: (condition: string) => void;
+}) {
+  if (openConditionPickerFor.value !== id) return null;
+  return (
+    <div class="condition-picker">
+      {conditionCatalog.value.length ? (
+        conditionCatalog.value.map((condition) => (
+          <button
+            key={condition.slug}
+            title={condition.description || "Loading condition description…"}
+            onClick={() => onPick(condition.name)}
+          >
+            {condition.name}
+          </button>
+        ))
+      ) : (
+        <span>Loading conditions…</span>
+      )}
+    </div>
   );
 }
 
@@ -369,7 +437,6 @@ function ConditionRow({
   /** Who brought this creature onto the board, when an ability did. */
   summoned: string | null;
 }) {
-  const picking = openConditionPickerFor.value === instanceId;
   return (
     <>
       {winded || leads || summoned !== null || conditions.length ? (
@@ -388,55 +455,28 @@ function ConditionRow({
               Leads {leads}
             </span>
           ) : null}
-          {conditions.map((condition) => {
-            const info = conditionInfo(condition);
-            return (
-              // Hover or focus reads the condition's rule on the shared preview
-              // card; a click crosses it off.
-              <button
-                key={condition}
-                class="condition-chip"
-                data-rule-preview={info ? "" : undefined}
-                data-rule-path={info?.path}
-                data-rule-url={info ? sourceUrl(info.path) : undefined}
-                title={info ? undefined : "Tap to cross it off."}
-                onClick={() => removeCondition(instanceId, condition)}
-              >
-                <span class="condition-name">
-                  {condition}
-                  <PenStrike seed={`${instanceId}:${condition}:strike`} />
-                </span>
-                <CloseIcon />
-                <PenRing seed={`${instanceId}:${condition}`} />
-              </button>
-            );
-          })}
+          <ConditionChips
+            id={instanceId}
+            conditions={conditions}
+            onRemove={(condition) => removeCondition(instanceId, condition)}
+          />
         </div>
       ) : null}
-      {picking ? (
-        <div class="condition-picker">
-          {conditionCatalog.value.length ? (
-            conditionCatalog.value.map((condition) => (
-              <button
-                key={condition.slug}
-                title={condition.description || "Loading condition description…"}
-                onClick={() => addCondition(instanceId, condition.name)}
-              >
-                {condition.name}
-              </button>
-            ))
-          ) : (
-            <span>Loading conditions…</span>
-          )}
-        </div>
-      ) : null}
+      <ConditionPicker
+        id={instanceId}
+        onPick={(condition) => addCondition(instanceId, condition)}
+      />
     </>
   );
 }
 
 /** Draw Steel's own thresholds: winded at half Stamina or less, down at 0.
     A squad's pool is never winded; its minions just fall. */
-function staminaState(current: number, max: number, squad: boolean): "healthy" | "winded" | "down" {
+export function staminaState(
+  current: number,
+  max: number,
+  squad: boolean,
+): "healthy" | "winded" | "down" {
   if (current <= 0) return "down";
   return !squad && current <= max / 2 ? "winded" : "healthy";
 }
@@ -479,7 +519,7 @@ function CaptainSelect({ squad, class: cls }: { squad: CombatInstance; class: st
  * ends the Stamina line, and the native picker opens from it. "Captain" is
  * spelled out only where the slip has room, like "+ Condition".
  */
-function CaptainAdd({ squad, monster }: { squad: CombatInstance; monster: Monster }) {
+export function CaptainAdd({ squad, monster }: { squad: CombatInstance; monster: Monster }) {
   return (
     <span class="captain-add" title={`Attach a captain. With Captain: ${monster.withCaptain}`}>
       <CaptainIcon />
@@ -493,7 +533,7 @@ function CaptainAdd({ squad, monster }: { squad: CombatInstance; monster: Monste
  * A led squad's captain line: who leads it (the select also lets go), and
  * the "With Captain" benefit it now has.
  */
-function SquadCaptain({ squad, monster }: { squad: CombatInstance; monster: Monster }) {
+export function SquadCaptain({ squad, monster }: { squad: CombatInstance; monster: Monster }) {
   return (
     <div class="squad-captain">
       <CaptainSelect squad={squad} class="squad-captain-select" />
@@ -510,7 +550,7 @@ function SquadCaptain({ squad, monster }: { squad: CombatInstance; monster: Mons
  * and re-selects the new value for chained hits; Escape or blur discards drafts
  * so navigating the board never commits a stray number.
  */
-function StaminaCommandInput({
+export function StaminaCommandInput({
   instanceId,
   name,
   current,
@@ -704,6 +744,29 @@ function InstanceCard({ instance, monster }: { instance: CombatInstance; monster
   );
 }
 
+/** Run with nothing in it yet, whichever layout is on. */
+export function EmptyFight() {
+  return (
+    <div class="combat-board" id="combatBoard">
+      <div class="combat-empty panel">
+        <h2>No monsters on the board yet</h2>
+        <p>
+          Add monsters straight into the fight, or balance activation groups in Prep. Press{" "}
+          <kbd>/</kbd> anytime to search.
+        </p>
+        <div class="combat-empty-actions">
+          <button class="primary" onClick={openQuickAdd}>
+            <PlusIcon /> Add monsters
+          </button>
+          <button class="secondary" onClick={() => setView("builder")}>
+            Go to Prep
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function GroupFilterBar() {
   const combat = activeEncounter().combat;
   if (activeEncounter().groups.length < 2) return null;
@@ -712,9 +775,7 @@ export function GroupFilterBar() {
       <span class="group-filter-label">Groups</span>
       <div class="combat-group-rail">
         {activeEncounter().groups.map((group) => {
-          const members = combat.instances.filter((instance) => instance.groupId === group.id);
-          const acted = members.reduce((sum, instance) => sum + instance.turnsTaken, 0);
-          const turns = members.reduce((sum, instance) => sum + instance.turns, 0);
+          const { taken: acted, turns } = turnTally(group.id);
           const active = combat.activeGroupFilter === group.id;
           const complete = turns > 0 && acted === turns;
           return (
@@ -1537,27 +1598,7 @@ export function CombatBoard() {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [selectionPulse?.seq, view, filter]);
-  if (!combat.instances.length) {
-    return (
-      <div class="combat-board" id="combatBoard">
-        <div class="combat-empty panel">
-          <h2>No monsters on the board yet</h2>
-          <p>
-            Add monsters straight into the fight, or balance activation groups in Prep. Press{" "}
-            <kbd>/</kbd> anytime to search.
-          </p>
-          <div class="combat-empty-actions">
-            <button class="primary" onClick={openQuickAdd}>
-              <PlusIcon /> Add monsters
-            </button>
-            <button class="secondary" onClick={() => setView("builder")}>
-              Go to Prep
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (!combat.instances.length) return <EmptyFight />;
   if (!lanes.length) {
     const name = encounter.groups.find((group) => group.id === filter)?.name ?? "";
     return (

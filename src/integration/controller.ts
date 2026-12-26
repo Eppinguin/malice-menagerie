@@ -44,6 +44,7 @@ import {
   type SceneSummary,
   type SetVisibilityResponse,
   type TokenMapping,
+  type TurnToken,
 } from "../../shared/obr/protocol.ts";
 import { trackDicePresentation } from "./rollTiming.ts";
 import { openSessionLease, sessionLeaseId } from "../../shared/obr/sessionLease.ts";
@@ -64,6 +65,7 @@ import {
   owlbearLog,
   owlbearPanelOpen,
   owlbearPendingApproval,
+  owlbearTurnTokens,
   owlbearSelectedInstanceId,
   owlbearSelectionPulse,
   owlbearStore,
@@ -590,7 +592,9 @@ async function synchronizeAfterConnect(
     sync.applyObservedForCurrentEncounter(sceneState.mappings, true, syncOptions);
     // Check combatants against their acknowledged stamps before importing group
     // changes, which would otherwise look like pending local edits.
+    owlbearTurnTokens.value = null;
     if (sceneState.initiative) sync.receiveInitiative(sceneState.initiative, true);
+    if (sceneState.turnTokens) sync.receiveHeroTurns(sceneState.turnTokens);
     setConnection({
       status: "connected",
       detail: "Synchronized.",
@@ -919,6 +923,20 @@ export async function focusCombatant(instanceId: string): Promise<void> {
   }
 }
 
+/** A player's own token, which has no combatant to go by. */
+export async function showHeroToken(tokenId: string, action: "select" | "locate"): Promise<void> {
+  const expectedSceneId = activeSceneId();
+  if (!connection || !expectedSceneId) {
+    toast("Owlbear is not connected.");
+    return;
+  }
+  try {
+    await connection.client.request("SHOW_HERO_TOKEN", { expectedSceneId, tokenId, action });
+  } catch (error) {
+    toast(error instanceof Error ? error.message : "Could not show the token.");
+  }
+}
+
 export async function setCombatantVisibility(instanceId: string, visible: boolean): Promise<void> {
   const active = connection;
   const sceneId = activeSceneId();
@@ -1201,6 +1219,11 @@ function handleEvent(type: BridgeEventType, payload: unknown): void {
     case "INITIATIVE_UPDATED": {
       const data = payload as { sceneId: string; initiative: InitiativeState };
       if (data.sceneId === activeSceneId()) sync.receiveInitiative(data.initiative);
+      return;
+    }
+    case "TURN_TOKENS_UPDATED": {
+      const data = payload as { sceneId: string; tokens: TurnToken[] };
+      if (data.sceneId === activeSceneId()) sync.receiveHeroTurns(data.tokens);
       return;
     }
     case "COMBATANT_UPDATED": {

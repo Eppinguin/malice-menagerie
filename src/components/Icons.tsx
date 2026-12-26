@@ -38,6 +38,20 @@ export const RunIcon = (p: IconProps) => (
   </Glyph>
 );
 
+/** Run as statblock columns. */
+export const BoardIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M4 4h16v16H4zM9.5 4v16M14.5 4v16" />
+  </Glyph>
+);
+
+/** Run as one list of creatures by group. */
+export const ListIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <path d="M4 4h3v3H4zM11 5.5h9M4 10.5h3v3H4zM11 12h9M4 17h3v3H4zM11 18.5h9" />
+  </Glyph>
+);
+
 /** Negotiate: a speech balloon with a tail — the negotiation page. */
 export const NegotiateIcon = (p: IconProps) => (
   <Glyph {...p}>

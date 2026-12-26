@@ -8,7 +8,15 @@ import OBR, {
   type Shape,
   type Metadata,
 } from "@owlbear-rodeo/sdk";
-import { INTEGRATION_NAMESPACE, type InitiativeState } from "../../shared/obr/protocol.ts";
+import {
+  INTEGRATION_NAMESPACE,
+  LIMITS,
+  TOKEN_METADATA_KEY,
+  type HeroTurnsRequest,
+  type InitiativeState,
+  type ShowHeroTokenRequest,
+  type TurnToken,
+} from "../../shared/obr/protocol.ts";
 import { getSceneIdentity, readIntegrationToken, tokenBounds } from "./scene.ts";
 import { ITEM_BATCH_SIZE, withRateLimitRetry } from "./requests.ts";
 import { watchScene } from "./sceneGuard.ts";
@@ -138,6 +146,105 @@ export function readRingsInitiative(
     round: Math.max(1, bounded(record(metadata[RINGS_SCENE_KEY])["round"], 1, 10_000)),
     combatants,
   };
+}
+
+/** Turns of the tokens in Rings that Malice didn't send, for hero turns.
+ * Mirrors Rings' own membership: a character or mount with a ring, or one
+ * that is always listed. A token nobody has clicked yet has no metadata and
+ * still has its turn. */
+export function readTurnTokens(items: readonly Item[]): TurnToken[] {
+  const ringed = new Set(
+    items
+      .filter(
+        (item) =>
+          item.type === "SHAPE" &&
+          item.attachedTo &&
+          record(item.metadata[RINGS_SHAPE_KEY])["enabled"],
+      )
+      .map((item) => item.attachedTo),
+  );
+  return items
+    .filter(
+      (item) =>
+        item.type === "IMAGE" &&
+        (item.layer === "CHARACTER" || item.layer === "MOUNT") &&
+        !item.metadata[TOKEN_METADATA_KEY] &&
+        (ringed.has(item.id) || record(item.metadata[RINGS_TOKEN_KEY])["type"] === "ALWAYS"),
+    )
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .flatMap((item) => {
+      const data = record(item.metadata[RINGS_TOKEN_KEY]);
+      const turns = bounded(data["turnsMaximum"], 1, 100);
+      if (!turns) return [];
+      const label = (item as Partial<Image>).text?.plainText ?? "";
+      const names = [item.name, label]
+        .map((name) => name.trim().slice(0, LIMITS.nameLength))
+        .filter(Boolean);
+      return [
+        {
+          tokenId: item.id,
+          names: [...new Set(names)],
+          turns,
+          turnsTaken: turns - Math.min(turns, bounded(data["turns"], 1, 100)),
+        },
+      ];
+    })
+    .slice(0, LIMITS.turnTokens);
+}
+
+/** The one token to show, if it is still a player's token in Rings. */
+export async function heroTokenIds({
+  expectedSceneId,
+  tokenId,
+}: ShowHeroTokenRequest): Promise<string[]> {
+  const guard = watchScene();
+  try {
+    guard.bind(expectedSceneId);
+    await withRateLimitRetry(() => guard.check());
+    const items = await withRateLimitRetry(() => OBR.scene.items.getItems());
+    if (!readTurnTokens(items).some((token) => token.tokenId === tokenId))
+      throw new Error("That hero's token is no longer in Rings.");
+    return [tokenId];
+  } finally {
+    guard.dispose();
+  }
+}
+
+/** Changes nothing but the turn, and only on tokens readTurnTokens reports. */
+export async function setHeroTurns({ expectedSceneId, turns }: HeroTurnsRequest): Promise<void> {
+  const guard = watchScene();
+  try {
+    guard.bind(expectedSceneId);
+    await withRateLimitRetry(() => guard.check());
+    const listed = new Set(
+      readTurnTokens(await withRateLimitRetry(() => OBR.scene.items.getItems())).map(
+        (token) => token.tokenId,
+      ),
+    );
+    const spent = new Map(
+      turns
+        .filter((entry) => listed.has(entry.tokenId))
+        .map((entry) => [entry.tokenId, entry.spent]),
+    );
+    const ids = [...spent.keys()];
+    for (let offset = 0; offset < ids.length; offset += ITEM_BATCH_SIZE)
+      await withRateLimitRetry(async () => {
+        await guard.check();
+        await OBR.scene.items.updateItems(ids.slice(offset, offset + ITEM_BATCH_SIZE), (drafts) => {
+          for (const item of drafts) {
+            const previous = record(item.metadata[RINGS_TOKEN_KEY]);
+            const done = spent.get(item.id)!;
+            item.metadata[RINGS_TOKEN_KEY] = {
+              ...previous,
+              turns: done ? 0 : bounded(previous["turnsMaximum"], 1, 100),
+              active: done && previous["active"] === true,
+            };
+          }
+        });
+      });
+  } finally {
+    guard.dispose();
+  }
 }
 
 function makeRing(token: Image, color: string, dpi: number, owner: Record<string, unknown>): Item {

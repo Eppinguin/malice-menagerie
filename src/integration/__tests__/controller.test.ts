@@ -62,7 +62,7 @@ vi.mock("../../store.ts", async () => {
   const { signal } = await import("@preact/signals");
   const { captainStaminaBonus, standing } = await import("../../lib/minions.ts");
   const { monsterAt } = await import("../../data.ts");
-  const state = signal({ activeEncounterId: "a", encounters: [] as Encounter[] });
+  const state = signal({ activeEncounterId: "a", ui: {}, encounters: [] as Encounter[] });
   return {
     state,
     activeEncounter: () =>
@@ -202,6 +202,7 @@ beforeEach(async () => {
   state.value = {
     ...state.peek(),
     activeEncounterId: "a",
+    ui: {} as typeof state.value.ui,
     encounters: [encounter("a"), encounter("b")],
   };
 });
@@ -1577,4 +1578,125 @@ it("does not spin in a retry loop when SYNC_INITIATIVE fails with INVALID_PAYLOA
   });
   await vi.advanceTimersByTimeAsync(1_500);
   expect(syncCalls).toBe(1);
+});
+
+it("keeps hero turns and the player token of the same name in step, both ways", async () => {
+  const { mutateApp, activeEncounter } = await setup();
+  mutateApp((app) => {
+    const enc = app.encounters[0]!;
+    enc.party = { heroes: 2, level: 1, victories: 0, bonusMalice: 0 };
+    enc.heroes = [
+      { name: "Ash", acted: false, conditions: ["Slowed"] },
+      { name: "Mira", acted: false, conditions: [] },
+    ];
+    enc.combat.round = 1;
+    enc.combat.malice = 0;
+    enc.combat.activeEffects = [];
+    enc.combat.instances[0]!.turns = 1;
+    enc.combat.instances[0]!.turnsTaken = 0;
+    app.ui = { ...app.ui, listHeroes: true };
+  });
+  await vi.advanceTimersByTimeAsync(400);
+  const rings = (turnsTaken: number, round = activeEncounter().combat.round) => {
+    bridge.clients[0]!.onEvent("INITIATIVE_UPDATED", {
+      sceneId: snapshot("a").scene.sceneId,
+      initiative: {
+        encounterId: "a",
+        round,
+        combatants: [{ instanceId: "a-1", groupId: "g1", groupName: "A", turns: 1, turnsTaken: 0 }],
+      },
+    });
+    bridge.clients[0]!.onEvent("TURN_TOKENS_UPDATED", {
+      sceneId: snapshot("a").scene.sceneId,
+      tokens: [{ tokenId: "t", names: ["elf_03", "ASH"], turns: 1, turnsTaken }],
+    });
+  };
+  const acted = () => activeEncounter().heroes!.map((hero) => hero.acted);
+  rings(0);
+  bridge.clients[0]!.request.mockClear();
+  rings(1);
+  expect(acted()).toEqual([true, false]);
+  expect(activeEncounter().heroes![0]!.conditions).toEqual(["Slowed"]);
+  await vi.advanceTimersByTimeAsync(400);
+  const sent = () =>
+    bridge.clients[0]!.request.mock.calls.filter(([type]) => type === "SET_HERO_TURNS").map(
+      ([, payload]) => (payload as { turns: unknown }).turns,
+    );
+  // Rings' own change isn't sent back, and a hero without a token goes nowhere.
+  mutateApp((app) => {
+    app.encounters[0]!.heroes![1]!.acted = true;
+  });
+  await vi.advanceTimersByTimeAsync(400);
+  expect(sent()).toEqual([]);
+
+  // Unticked and ticked in Malice.
+  for (const next of [false, true]) {
+    mutateApp((app) => {
+      app.encounters[0]!.heroes![0]!.acted = next;
+    });
+    await vi.advanceTimersByTimeAsync(400);
+  }
+  expect(sent()).toEqual([[{ tokenId: "t", spent: false }], [{ tokenId: "t", spent: true }]]);
+
+  // Malice starts round 2: the player's token gets its turn back.
+  mutateApp((app) => {
+    app.encounters[0]!.combat.round = 2;
+    for (const hero of app.encounters[0]!.heroes!) hero.acted = false;
+  });
+  await vi.advanceTimersByTimeAsync(400);
+  expect(sent()).toHaveLength(3);
+  expect(sent()[2]).toEqual([{ tokenId: "t", spent: false }]);
+  rings(1);
+  expect(acted()).toEqual([true, false]);
+
+  // A round finished in Rings refreshes everyone; an unsent local edit to a
+  // monster doesn't hold a hero back.
+  rings(0, 3);
+  expect(activeEncounter().combat.round).toBe(3);
+  expect(acted()).toEqual([false, false]);
+  await vi.advanceTimersByTimeAsync(400);
+  mutateApp((app) => {
+    app.encounters[0]!.combat.instances[0]!.turnsTaken = 1;
+  });
+  rings(1);
+  expect(acted()).toEqual([true, false]);
+  expect(activeEncounter().combat.instances[0]!.turnsTaken).toBe(1);
+
+  // Not tracking heroes: nothing follows.
+  mutateApp((app) => {
+    app.ui.listHeroes = false;
+  });
+  rings(0);
+  expect(acted()).toEqual([true, false]);
+});
+
+it("ticks a hero on the first turn after connecting to a map without monsters", async () => {
+  const tokens = (turnsTaken: number) => [{ tokenId: "t", names: ["Ash"], turns: 1, turnsTaken }];
+  bridge.snapshot = async (id) => ({ ...snapshot(id), mappings: [], turnTokens: tokens(0) });
+  const { mutateApp, activeEncounter } = await setup();
+  mutateApp((app) => {
+    app.encounters[0]!.party = { heroes: 1, level: 1, victories: 0, bonusMalice: 0 };
+    app.encounters[0]!.heroes = [{ name: "Ash", acted: false, conditions: [] }];
+    app.ui = { ...app.ui, listHeroes: true };
+  });
+  bridge.clients[0]!.onEvent("TURN_TOKENS_UPDATED", {
+    sceneId: snapshot("a").scene.sceneId,
+    tokens: tokens(1),
+  });
+  expect(activeEncounter().heroes![0]!.acted).toBe(true);
+});
+
+it("asks Owlbear to show a hero's token, and says so when that fails", async () => {
+  const { showHeroToken, toast } = await setup();
+  const request = bridge.clients[0]!.request;
+  request.mockClear();
+  await showHeroToken("t", "locate");
+  expect(request).toHaveBeenCalledWith("SHOW_HERO_TOKEN", {
+    expectedSceneId: snapshot("a").scene.sceneId,
+    tokenId: "t",
+    action: "locate",
+  });
+  request.mockRejectedValueOnce(new Error("That hero's token is no longer in Rings."));
+  await showHeroToken("t", "select");
+  expect(toast).toHaveBeenCalledWith("That hero's token is no longer in Rings.");
 });

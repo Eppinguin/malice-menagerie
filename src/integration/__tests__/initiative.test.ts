@@ -50,6 +50,14 @@ function incoming(): InitiativeState {
     ],
   };
 }
+it("gives tracked heroes a fresh turn when the map moves to another round", () => {
+  const target = encounter();
+  target.heroes = [{ name: "Ash", acted: true, conditions: ["Slowed"] }];
+  applyInitiative(target, { ...incoming(), round: target.combat.round });
+  expect(target.heroes[0]!.acted).toBe(true);
+  applyInitiative(target, incoming());
+  expect(target.heroes[0]).toEqual({ name: "Ash", acted: false, conditions: ["Slowed"] });
+});
 it("applies external grouping and turn counters while keeping stamina and prep consistent", () => {
   const target = encounter();
   applyInitiative(target, incoming());

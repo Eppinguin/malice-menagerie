@@ -168,6 +168,8 @@ export function buildEncounterBundle(
   const prepared = options.includeCombat
     ? structuredClone(encounter)
     : stripEncounterCombat(encounter);
+  // The players' names are not part of the encounter being shared.
+  delete prepared.heroes;
   const monsterById = new Map(allMonsters.map((m) => [m.id, m]));
   const maliceById = new Map(allMalice.map((m) => [m.id, m]));
 
@@ -779,8 +781,10 @@ export function analyzeImportBundle(bundle: ShareBundleV1, current: AppState): I
   for (const enc of bundle.encounters ?? []) {
     const existing = existingEncounters.get(enc.id);
     const incomingHasLiveCombat = Boolean(enc.combat?.active || enc.combat?.instances?.length);
-    const compareExisting =
-      existing && !incomingHasLiveCombat ? stripEncounterCombat(existing) : existing;
+    const base = existing && !incomingHasLiveCombat ? stripEncounterCombat(existing) : existing;
+    // A shared encounter carries no heroes; that alone doesn't make it different.
+    const { heroes: _heroes, ...unnamed } = base ?? {};
+    const compareExisting = base && !enc.heroes ? unnamed : base;
     const { status, defaultDecision } = classifyConflict(existing, enc, compareExisting, enc);
     const enemies = Array.isArray(enc.items)
       ? enc.items.reduce((sum, item) => sum + (isRecord(item) ? Number(item["count"]) || 0 : 0), 0)
@@ -1086,6 +1090,8 @@ export function applyImportToAppState(
         monsterIdMap,
         maliceIdMap,
       });
+      const heroes = draft.encounters[existingIdx]?.heroes;
+      if (heroes && !next.heroes) next.heroes = heroes;
       draft.encounters[existingIdx] = next;
       updated += 1;
       recordPrimary("encounter", rawEnc.id, next.id);

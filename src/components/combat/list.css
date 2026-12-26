@@ -1,0 +1,1204 @@
+/* ==========================================================================
+   Run as a list: activation groups in Prep order, a ruled line per creature,
+   the picked statblock on the facing page.
+   ========================================================================== */
+
+/* ---- The strip: layout switch, Malice, tools ---- */
+.layout-switch button {
+  min-height: 32px;
+  padding: 5px 10px;
+}
+.list-dock {
+  margin-bottom: 0;
+  border-bottom: 0;
+}
+/* When the Malice line wraps, the switch and the tools keep to its first row. */
+.list-dock .run-strip {
+  align-items: flex-start;
+}
+.malice-line {
+  flex: 1 1 0;
+  min-width: 260px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.malice-line > .malice-skull {
+  font-size: 21px;
+  color: var(--malice-ink);
+}
+.malice-buy {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.malice-buy-name,
+.malice-choose {
+  min-width: 0;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-head);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  color: var(--ink);
+  text-decoration: underline 1px transparent;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: text-decoration-color 0.12s ease;
+}
+.malice-buy-name:hover,
+.malice-buy-name[aria-expanded="true"],
+.malice-choose:hover {
+  text-decoration-color: currentColor;
+}
+.malice-buy.short .malice-buy-name {
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.malice-choose {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.malice-choose .icon {
+  width: 13px;
+  height: 13px;
+  transform: rotate(-90deg);
+  transition: transform 0.18s var(--ease-out);
+}
+.malice-choose[aria-expanded="true"] .icon {
+  transform: none;
+}
+.malice-reading {
+  padding-left: 2px;
+}
+.malice-reading h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: 18px;
+  font-weight: 700;
+}
+.malice-reading .malice-copy {
+  max-width: 72ch;
+}
+/* Effects running and villain actions: a line only while there are any. */
+.list-strip-extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+}
+/* One height for both kinds, so an effect starting never nudges the list. */
+.list-strip-extra > * {
+  min-height: 32px;
+  margin: 2px 0 6px;
+}
+.list-strip-extra > .active-effects:empty {
+  display: none;
+}
+
+/* ---- The spread: list left, statblock right ---- */
+.run-list {
+  position: relative;
+  /* In a short or zoomed window the page scrolls before the list gives way. */
+  flex: 1 0 min(340px, 80vh);
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  border-top: 1px solid var(--rule-strong);
+}
+.run-list.split {
+  grid-template-columns: minmax(0, 1.8fr) minmax(372px, 1fr);
+}
+.list-groups {
+  container: list / inline-size;
+  min-width: 0;
+  --turn-w: 37px;
+  --add-w: 41px;
+  --char-w: 26px;
+  --core-w: 32px;
+  --stick: 0px; /* where pinned lines stop, under a phone's running head */
+  --ledger-h: 0px;
+  /* Tracks include the rows' own gap and end padding. */
+  --figures-w: 278px;
+  --stamina-w: 178px;
+  --list-columns: var(--turn-w) minmax(0, 290px) minmax(var(--figures-w), 1fr) var(--stamina-w)
+    var(--add-w);
+  overflow-y: auto;
+  overflow-anchor: none; /* a group that moves must not drag the view along */
+  overscroll-behavior-y: contain;
+  padding-bottom: 28px;
+}
+.split .list-groups {
+  padding-right: 18px;
+}
+.list-page {
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  /* The right edge leaves room for a count written on a box's corner. */
+  padding: 0 11px 28px 18px;
+  border-left: 1px solid var(--rule-strong);
+  background: var(--page);
+}
+/* No room for a facing page: it slides over the list. */
+.run-list:not(.split) .list-page {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 20;
+  width: min(480px, 100%);
+  padding-right: 18px;
+  box-shadow: var(--shadow-drawer);
+  animation: list-page-in 0.24s var(--ease-out);
+}
+@keyframes list-page-in {
+  from {
+    transform: translateX(32px);
+  }
+}
+
+/* ---- To act, then acted ---- */
+.list-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 8px 5px;
+  font-family: var(--font-head);
+}
+.list-section-head h2 {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.list-section-head span {
+  font-size: 14px;
+  color: var(--ink-3);
+}
+.list-group + .list-section-head {
+  margin-top: 16px;
+}
+.list-section-head + .list-section-head {
+  margin-top: 8px;
+}
+
+/* The figures' heads: one pinned line for the whole list. It shares the
+   section's own line, and only takes its own when heroes come between. */
+.list-ledger {
+  position: sticky;
+  top: var(--stick);
+  z-index: 9;
+  display: none;
+  align-items: center;
+  height: var(--ledger-h);
+  background: var(--page);
+}
+.list-ledger > .list-stats {
+  grid-column: 3;
+  padding-left: 5px;
+}
+.list-stamina-head {
+  grid-column: 4;
+  padding-right: 47px;
+  text-align: right;
+  font-family: var(--font-serif);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+@container list (min-width: 581px) {
+  .list-ledger,
+  .list-ledger ~ .list-group {
+    --ledger-h: 32px;
+  }
+  .list-ledger {
+    display: grid;
+    grid-template-columns: var(--list-columns);
+  }
+  .list-section-head {
+    height: 32px;
+    padding-block: 6px 0;
+  }
+  /* Too tight for the heads and the button: each has its own line. */
+  @container list (max-width: 694px) {
+    .list-section-head:has(.list-heroes-toggle) + .list-ledger {
+      margin-top: 32px;
+    }
+  }
+  @container list (max-width: 724px) {
+    [data-mapped] .list-section-head:has(.list-heroes-toggle) + .list-ledger {
+      margin-top: 32px;
+    }
+  }
+  .list-section-head:has(+ .list-ledger) {
+    position: relative;
+    z-index: 10;
+    margin-bottom: -32px;
+    pointer-events: none;
+  }
+}
+
+/* ---- Groups ---- */
+.list-group + .list-group {
+  margin-top: 12px;
+}
+.list-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list-group-head {
+  position: sticky;
+  top: calc(var(--stick) + var(--ledger-h));
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 5px 10px 5px 8px;
+  border-bottom: 1px solid var(--rule-strong);
+  background: var(--page);
+}
+.list-group-head > .acted-toggle {
+  flex: 0 0 auto;
+}
+.list-group-head h3 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-head);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+.list-group[data-group] h3::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 1px;
+  background: var(--tinct);
+}
+.list-tally {
+  margin-left: auto;
+  white-space: nowrap;
+  font-family: var(--font-head);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--ink-3);
+}
+.list-group[data-done] h3 {
+  color: var(--ink-3);
+}
+.list-group-head .acted-toggle:disabled {
+  border-style: dashed;
+  border-color: var(--rule-strong);
+  cursor: default;
+}
+
+/* ---- A creature's line ---- */
+.list-group > ul:not(.list-hero-grid) {
+  display: grid;
+  grid-template-columns: var(--list-columns);
+}
+.list-row {
+  position: relative;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  /* Every cell keeps to the name's line, however many conditions follow it. */
+  align-items: start;
+  column-gap: 10px;
+  min-height: 44px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--rule);
+  --card-ground: var(--page);
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.list-row > :is(.list-turns, .list-stamina) {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+}
+.list-row > .list-acts {
+  margin-top: 3px;
+}
+.list-row > .list-stamina {
+  grid-area: 1 / 4;
+}
+.list-row > .list-acts {
+  grid-area: 1 / 5;
+}
+/* A solo's turns stack, so every name in every group starts on one edge. */
+.list-row > .list-turns {
+  grid-row: 1 / span 3;
+  align-items: flex-start;
+  padding-top: 5px;
+}
+.list-turns .turn-boxes {
+  flex-direction: column;
+}
+/* Down, or its statblock missing: the name takes the figures' room. */
+.list-row > .list-who {
+  grid-area: 1 / 2 / auto / 4;
+}
+@container list (min-width: 581px) {
+  /* The group's line keeps the rows' columns, so heads stand over figures. */
+  .list-group[data-group] > .list-group-head {
+    display: grid;
+    grid-template-columns: var(--list-columns);
+    gap: 0;
+    padding-inline: 0;
+  }
+  .list-group-head > .acted-toggle {
+    margin-left: 8px;
+  }
+  .list-group-head > h3 {
+    margin-right: 5px;
+    padding-left: 5px;
+  }
+  .list-group-head > .list-tally {
+    grid-column: 4 / -1;
+    padding-right: 8px;
+    text-align: right;
+  }
+  .list-row:has(> .list-stats) > .list-who {
+    display: contents;
+  }
+  /* Triggers start on the figures' own left edge, on every row whose reaction
+     names fit before it. This is the name track less the box and two gaps. */
+  .list-reactions .list-reaction-title {
+    min-width: calc(
+      min(290px, 100cqw - var(--turn-w) - var(--add-w) - var(--figures-w) - var(--stamina-w)) - 34px
+    );
+  }
+  .list-row:has(> .list-stats) :is(.list-ident, .list-conditions) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+  }
+  .list-row:has(> .list-stats) .list-ident {
+    grid-area: 1 / 2;
+    min-height: 34px;
+  }
+  .list-row:has(> .list-stats) .list-ident:has(> .list-standing) {
+    flex-wrap: nowrap;
+  }
+  .list-row:has(> .list-stats) .list-conditions {
+    grid-area: 2 / 2 / auto / -1;
+    min-height: 34px;
+  }
+}
+.list-row:focus-within {
+  z-index: 6;
+}
+@media (hover: hover) {
+  .list-row:hover {
+    background: color-mix(in srgb, var(--tint) 55%, transparent);
+  }
+}
+.list-row.picked,
+.list-row.picked:hover {
+  background: var(--tint);
+  --card-ground: var(--tint);
+}
+/* Selected on the map: marked as the Board marks it. */
+.list-row[data-owlbear-selected]:is(*, .picked, :hover) {
+  --card-ground: var(--pen-wash);
+  background: var(--pen-wash);
+  box-shadow: inset 3px 0 0 var(--pen);
+}
+.list-who {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 34px;
+}
+/* By default the name and its conditions flow as a single run; the tiers
+   below give each its own line. */
+.list-ident,
+.list-conditions {
+  display: contents;
+}
+.list-name {
+  position: relative;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-family: var(--font-head);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink);
+  cursor: pointer;
+}
+.list-name.written {
+  color: var(--pen);
+}
+.list-name:hover {
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+}
+.list-row.acted .list-name,
+.list-row[data-health="down"] .list-name {
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.list-name > .pen-strike {
+  color: var(--ink);
+  --pen-w: 1.6px;
+}
+.list-standing {
+  font-family: var(--font-head);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--ink-3);
+}
+.list-row:not([data-full], [data-health="down"]) .list-standing {
+  color: var(--pen);
+}
+.list-tag {
+  padding: 2px 6px 1px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  font-family: var(--font-head);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.list-row[data-health="winded"] .stamina-fill {
+  background: repeating-linear-gradient(-45deg, var(--pen) 0 2px, transparent 2px 4.5px);
+  outline: 1px solid var(--pen);
+  outline-offset: -1px;
+}
+.list-stamina {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: default;
+}
+.list-stamina .stamina-track {
+  flex: 1 1 60px;
+  min-width: 60px;
+}
+/* The ruler always stands. Unhurt or down it is printed grey; damage turns
+   it, and its figure, to pen. Nothing here changes under the pointer. */
+.list-row:is([data-full], [data-health="down"]):not(:has(.dragging)) {
+  .stamina-fill,
+  .stamina-level {
+    background: var(--rule-strong);
+  }
+}
+.list-row:is([data-full], [data-health="down"]):not(:has(.dragging)) .stamina-field input {
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.list-stamina .stamina-field input:not(:hover, :focus) {
+  border-bottom-color: transparent;
+}
+/* What a line can do: show its token on the map, add a condition. */
+.list-acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.list-groups .owlbear-token-action {
+  width: 24px;
+  padding: 3px;
+  border-color: transparent;
+}
+@media (hover: none) {
+  .list-groups .owlbear-token-action {
+    width: 38px;
+    padding: 4px;
+  }
+}
+.list-groups .owlbear-token-action:hover:not(:disabled) {
+  border-color: var(--pen);
+}
+/* These and the plus wait for the row they belong to. */
+.run-list .condition-add {
+  border-color: transparent;
+}
+.run-list .condition-add:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  border-color: var(--rule-strong);
+}
+@media (hover: hover) {
+  .run-list .condition-add,
+  .list-groups .owlbear-token-action,
+  .list-groups .owlbear-token-action:disabled {
+    opacity: 0;
+  }
+  :is(.list-row, .list-hero):is(:hover, :focus-within, .picked)
+    :is(.condition-add, .owlbear-token-action) {
+    opacity: 1;
+  }
+  :is(.list-row, .list-hero):is(:hover, :focus-within, .picked) .owlbear-token-action:disabled {
+    opacity: 0.5;
+  }
+}
+/* Creatures on the map. The two show where names keep the room they had: it
+   comes from the figures' slack and the page. Elsewhere, and on touch, picking
+   the line opens its statblock, which has them. */
+.list-acts > .owlbear-token-action {
+  display: none;
+}
+@media (hover: hover) {
+  .run-list.split[data-mapped] {
+    grid-template-columns: minmax(0, 2.4fr) minmax(372px, 1fr);
+  }
+  @container list (min-width: 700px) {
+    .run-list[data-mapped] :is(.list-ledger, .list-group) {
+      --add-w: 84px;
+      --char-w: 25px;
+      --figures-w: 273px;
+      --stamina-w: 170px;
+      --list-columns: var(--turn-w) minmax(0, 290px) minmax(var(--figures-w), 1fr) var(--stamina-w)
+        var(--add-w);
+    }
+    .run-list[data-mapped] .list-stamina-head {
+      padding-right: 39px;
+    }
+    .list-acts > .owlbear-token-action {
+      display: inline-grid;
+    }
+  }
+  @container list (min-width: 441px) and (max-width: 580px) {
+    .list-acts > .owlbear-token-action {
+      display: inline-grid;
+    }
+  }
+}
+@media (hover: hover) and (min-width: 1700px) {
+  .run-list.split[data-mapped] {
+    grid-template-columns: minmax(0, 1.8fr) minmax(372px, 1fr);
+  }
+}
+/* Boxes to tick are there when looked for, not before. */
+.list-groups .acted-toggle:not([aria-pressed="true"]):not(:hover, :focus-visible) {
+  border-width: 1px;
+  border-color: var(--rule-strong);
+}
+/* Unused boxes already say a villain action is ready. */
+.list-strip-extra .villain-track:not(.done) .villain-note {
+  display: none;
+}
+.list-stamina .stamina-field {
+  white-space: nowrap;
+  font-size: 14px;
+}
+/* Room for three digits, so every figure ends on one edge. */
+.list-stamina .stamina-field > span {
+  min-width: 38px;
+}
+.list-stamina .stamina-field input {
+  width: 46px;
+  padding-inline: 2px;
+  font-size: 19px;
+}
+/* ---- What it can do off its turn: a line for each, triggers in one column ---- */
+.list-notes > .list-reactions {
+  display: grid;
+  grid-template-columns: 18px fit-content(58%) minmax(0, 1fr);
+  column-gap: 8px;
+  /* Reaches to the turn boxes, so a near miss on a box lands here. */
+  margin-left: -10px;
+  padding-left: 10px;
+}
+.list-reactions > li {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  min-height: 28px;
+}
+/* Beside the name, also when the trigger unfolds. */
+.list-reactions .mark-boxes {
+  align-self: start;
+  margin-top: 5px;
+}
+.mark-bang {
+  font-family: var(--font-head);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  color: var(--ink);
+}
+.list-reactions > .spent .mark-bang {
+  color: var(--ink-3);
+}
+/* The count stays clear of the name beside it. */
+.list-reactions .mark-count {
+  right: -6px;
+}
+.list-reaction-title {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.list-reaction-title em {
+  font-family: var(--font-prose);
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.list-reaction-name {
+  position: relative;
+  min-width: 0;
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--font-head);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.list-reaction-name:hover {
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+}
+/* The box answers for the whole space from the turn boxes to the name. */
+.list-reactions .mark-box::after {
+  inset: -5px -8px -5px -10px;
+}
+.list-reaction-name > .pen-strike {
+  color: var(--pen);
+  --pen-w: 1.5px;
+}
+.list-trigger {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.list-trigger.open {
+  overflow: visible;
+  white-space: normal;
+}
+/* Nothing left this round: the line steps back until the next. */
+.list-reactions > .spent :is(.list-reaction-name, .list-trigger, .rule-link, .watch-cost) {
+  color: var(--ink-3);
+}
+.list-reaction-count {
+  display: block;
+  padding: 1px 0 4px 26px;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--ink-3);
+}
+.list-row .condition-add,
+.list-hero .condition-add {
+  padding: 0;
+}
+.list-row .condition-add-label,
+.list-hero .condition-add-label {
+  display: none;
+}
+.list-row > .condition-picker {
+  grid-area: 5 / 2 / auto / -1;
+}
+
+/* The printed numbers: heads once on the pinned line, as the statblock
+   labels them, and the values under them in the statblock's light figures. */
+.list-stats {
+  display: grid;
+  grid-template-columns: repeat(5, var(--char-w)) calc(var(--core-w) + 10px) repeat(
+      3,
+      var(--core-w)
+    );
+  align-items: center;
+  text-align: center;
+  font-family: var(--font-serif);
+}
+.list-row > .list-stats {
+  grid-area: 1 / 3;
+  min-height: 34px;
+}
+/* Characteristics first, a breath, then the body. */
+.list-stats > :nth-child(6) {
+  padding-left: 10px;
+}
+.list-stats b {
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--ink-2);
+}
+.list-stats b.pen-num {
+  color: var(--pen);
+}
+.list-stat-heads {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+.list-stat-heads > .ds-glyph {
+  font-size: 15px;
+}
+.list-row.acted .list-stats b:not(.pen-num) {
+  color: var(--ink-3);
+}
+/* Smaller than a turn box, so a solo's second turn is never mistaken for it. */
+.list-row .mark-box {
+  width: 18px;
+  height: 18px;
+}
+
+/* Under the first line, only when there is something to say: what it can do
+   off its turn, then what only some monsters have. */
+.list-row > .list-notes {
+  grid-column: 2 / -1;
+  font-family: var(--font-prose);
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.list-exceptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  padding-block: 3px 5px;
+}
+.list-defence small {
+  margin-right: 3px;
+  font-family: var(--font-tab);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.list-defence b {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.list-defence .damage-value + .damage-value::before {
+  content: ", ";
+}
+.list-movement {
+  color: var(--ink-2);
+}
+
+/* ---- Heroes ---- */
+/* As quiet as the counts it follows. */
+.list-heroes-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-head);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--ink-3);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.list-heroes-toggle.hide {
+  margin-left: auto;
+}
+.list-heroes-toggle::after {
+  content: "";
+  position: absolute;
+  inset: -7px -8px;
+}
+.list-heroes-toggle .icon {
+  align-self: center;
+  width: 12px;
+  height: 12px;
+}
+.list-heroes-toggle:hover {
+  color: var(--ink);
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+}
+.list-hero-grid {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--rule);
+}
+.list-hero {
+  flex: 0 0 calc(100% / var(--hero-columns, 3));
+  margin-bottom: -1px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  align-content: start;
+  gap: 4px 6px;
+  min-height: 44px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--rule);
+}
+.list-hero .instance-name {
+  text-overflow: ellipsis;
+}
+.list-hero .instance-name::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+}
+.list-hero.acted .instance-name,
+.list-hero.acted .instance-name::placeholder {
+  color: var(--ink-3);
+}
+.list-hero-conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  grid-column: 2 / -1;
+}
+.list-hero > .condition-picker {
+  grid-column: 1 / -1;
+}
+/* Over the end of a long name while the mouse is there, out of the way of
+   someone typing one. */
+.list-hero-map {
+  grid-area: 1 / 2;
+  justify-self: end;
+  z-index: 1;
+  display: flex;
+  margin-right: 1px; /* inside the field's own line */
+  padding-left: 12px;
+  background: linear-gradient(to right, transparent, var(--page) 12px);
+}
+.list-hero > .instance-name {
+  grid-area: 1 / 2;
+}
+.list-hero > .condition-add {
+  grid-area: 1 / 3;
+}
+@media (hover: hover) {
+  .list-hero:not(:hover, :focus-within) > .list-hero-map,
+  .list-hero:has(> .instance-name:focus) > .list-hero-map {
+    visibility: hidden;
+  }
+}
+@media (hover: none) {
+  .list-hero > .list-hero-map {
+    grid-area: auto / 2 / auto / -1;
+    justify-self: start;
+    padding: 0;
+    background: none;
+  }
+}
+.list-hero-note {
+  grid-column: 2 / -1;
+  padding-left: 5px;
+  font-family: var(--font-prose);
+  font-size: 13px;
+  font-style: italic;
+  line-height: 1.3;
+  color: var(--ink-3);
+}
+
+/* ---- The statblock page ---- */
+.list-page-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 0;
+}
+.list-page-tools > .instance-name {
+  flex: 1 1 130px;
+}
+.list-page-tools[data-group] > .instance-group {
+  background-image: linear-gradient(var(--tinct), var(--tinct));
+  background-position: 8px 50%;
+  background-size: 9px 9px;
+  background-repeat: no-repeat;
+}
+.list-page .monster-lane,
+.list-page .monster-lane:first-child {
+  position: static;
+  width: 100%;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+}
+.list-page .monster-lane .lane-band,
+.chrome-hidden .list-page .monster-lane .lane-band {
+  top: 0;
+}
+
+/* A spent ability folds away; one that is open anyway is being read. */
+.list-page .ability-block.ability-spent:not(.folded) > :not(.feature-title) {
+  opacity: 1;
+}
+
+/* ---- Wider lists: the figures breathe ---- */
+@container list (min-width: 860px) {
+  .list-stats {
+    --char-w: 34px;
+    --core-w: 42px;
+  }
+  .list-hero-grid {
+    --hero-columns: 4;
+  }
+}
+
+/* Two to a line, so the map buttons leave a name to read and to click. */
+@container list (max-width: 580px) {
+  .list-hero-grid:has(.list-hero-map) {
+    --hero-columns: 2;
+  }
+}
+
+/* ---- Narrower lists: the reaction drops under the name, then, on a phone,
+   Stamina does too ---- */
+@container list (max-width: 580px) {
+  .list-row > .list-stats,
+  .list-exceptions {
+    display: none;
+  }
+  .list-heroes + .list-ledger + .list-group {
+    margin-top: 12px;
+  }
+
+  .list-group > ul:not(.list-hero-grid) {
+    grid-template-columns: auto minmax(0, 1fr) 156px auto;
+  }
+  .list-row > .list-who {
+    display: contents;
+  }
+  .list-ident,
+  .list-conditions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+  }
+  .list-ident {
+    grid-area: 1 / 2;
+    min-height: 34px;
+  }
+  .list-conditions {
+    grid-area: 2 / 2 / auto / 5;
+    padding-bottom: 4px;
+  }
+  .list-row > .list-stamina {
+    grid-area: 1 / 3;
+  }
+  .list-row > .list-acts {
+    grid-area: 1 / 4;
+  }
+  .list-row > .list-notes {
+    grid-area: 4 / 2 / auto / 5;
+  }
+  .list-row > .list-turns {
+    grid-row: 1 / span 4;
+  }
+  /* The trigger reads under its name, two lines of it before a tap. */
+  .list-notes > .list-reactions {
+    grid-template-columns: 18px minmax(0, 1fr);
+  }
+  .list-trigger {
+    grid-column: 2;
+    margin-top: -4px; /* closer to its own name than to the next */
+    padding-bottom: 5px;
+  }
+  .list-trigger:not(.open) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    max-height: calc(2.8em + 1px);
+    padding: 0;
+    margin-bottom: 5px;
+    white-space: normal;
+  }
+  .list-row > .condition-picker {
+    grid-row: 5;
+  }
+}
+@container list (max-width: 440px) {
+  .list-hero-grid {
+    --hero-columns: 2;
+  }
+  .list-group > ul:not(.list-hero-grid) {
+    grid-template-columns: auto minmax(168px, 1.3fr) minmax(0, 1fr) auto;
+  }
+  .list-row > .list-who {
+    display: flex;
+    grid-area: 1 / 2 / auto / 4;
+  }
+  .list-ident,
+  .list-conditions {
+    display: contents;
+  }
+  .list-row > .list-stamina {
+    grid-area: 3 / 2;
+  }
+}
+
+@media (pointer: coarse) {
+  .list-groups {
+    --turn-w: 43px;
+    --add-w: 47px;
+  }
+  .malice-buy-name,
+  .malice-choose,
+  .list-name {
+    min-height: 40px;
+  }
+  .layout-switch button {
+    min-height: 38px;
+  }
+  .list-row > .list-acts {
+    margin-top: 0;
+  }
+  .list-row > .list-turns {
+    padding-top: 2px;
+  }
+  .list-row > .list-stats {
+    min-height: 40px;
+  }
+  /* Drawn small, reached easily: the extra room falls on blank page. */
+  .run-list .condition-add {
+    position: relative;
+  }
+  .run-list .condition-add::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+  }
+  .run-list .condition-chip {
+    min-height: 34px;
+  }
+  .list-strip-extra .villain-name,
+  .list-page-tools > :is(.instance-name, .instance-group, .compact-button) {
+    min-height: 40px;
+  }
+  .list-heroes-toggle::after {
+    inset: -12px -10px;
+  }
+  .list-reactions > li {
+    min-height: 36px;
+  }
+  .list-reaction-name {
+    padding-block: 9px;
+  }
+  .list-reactions .mark-box::after {
+    inset: -9px -8px -9px -10px;
+  }
+  .list-reactions .mark-boxes {
+    margin-top: 9px;
+  }
+  .list-page-tools .icon-button {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Too narrow for one line: Malice drops under the switch and the tools. */
+@media (max-width: 900px) {
+  .list-dock .malice-line {
+    order: 3;
+    flex: 1 0 100%;
+  }
+}
+
+/* A phone scrolls the page itself; the statblock takes the whole screen. */
+@media (max-width: 620px) {
+  .layout-switch button {
+    padding-inline: 9px;
+  }
+  .layout-switch button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* The switch joins the strip's first line without pushing it to two. */
+  .run-strip .malice-dock-toggle > .malice-skull {
+    display: none;
+  }
+  .run-strip .malice-dock-toggle strong {
+    font-size: 15px;
+  }
+  .run-strip-tools .quick-add-trigger {
+    position: relative;
+    justify-content: center;
+    width: 38px;
+    padding: 0;
+  }
+  .run-strip-tools .quick-add-trigger span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .run-list {
+    display: block;
+    flex: none;
+  }
+  .list-groups {
+    overflow: visible;
+    padding-bottom: 0;
+  }
+  .list-groups {
+    --stick: var(--chrome-h, 0px);
+  }
+  .chrome-hidden .list-groups {
+    --stick: 0px;
+  }
+  .list-ledger,
+  .list-group-head {
+    transition: top 0.28s var(--ease-out);
+  }
+  .run-list:not(.split) .list-page {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    width: 100%;
+    padding: env(safe-area-inset-top, 0px) 14px 28px;
+    border: 0;
+  }
+  /* The creature's name and the way back on one line, its settings below. */
+  .list-page-tools > .instance-name {
+    flex-basis: calc(100% - 56px);
+  }
+  .list-page-tools > :not(.instance-name, .list-page-close) {
+    order: 1;
+  }
+}

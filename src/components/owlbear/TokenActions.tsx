@@ -15,6 +15,93 @@ import { activeEncounter } from "../../store.ts";
 import { CursorIcon, EyeIcon, EyeOffIcon, LocateIcon, SendIcon, TrashIcon } from "../Icons.tsx";
 import { sendTokenPress } from "./SendMenu.tsx";
 
+/** Select on the map, and bring into view. */
+export function ShowTokenButtons({
+  name,
+  tokens,
+  ready,
+  disabled,
+  onShow,
+}: {
+  name: string;
+  tokens: number;
+  ready: boolean;
+  disabled: boolean;
+  onShow: (action: "select" | "locate") => void;
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        class="owlbear-token-action owlbear-token-select"
+        disabled={disabled}
+        aria-label={`Select ${name} in Owlbear`}
+        title={
+          ready
+            ? `Select ${tokens === 1 ? "this token" : `all ${tokens} linked tokens`} in Owlbear`
+            : "Reconnect to Owlbear to select tokens"
+        }
+        onClick={(event) => {
+          event.stopPropagation();
+          onShow("select");
+        }}
+      >
+        <CursorIcon />
+      </button>
+      <button
+        type="button"
+        class="owlbear-token-action owlbear-token-locate"
+        disabled={disabled}
+        aria-label={`Locate ${name} in Owlbear`}
+        title={
+          ready
+            ? `Pan the Owlbear map to ${tokens === 1 ? "this token" : "the linked tokens"} without changing zoom`
+            : "Reconnect to Owlbear to locate tokens"
+        }
+        onClick={(event) => {
+          event.stopPropagation();
+          onShow("locate");
+        }}
+      >
+        <LocateIcon />
+      </button>
+    </>
+  );
+}
+
+/** The two a Director reaches for mid-fight, for a line in the list. The rest
+    are with the statblock. Nothing without a token on the map. */
+export function OwlbearShowToken({ instanceId, name }: { instanceId: string; name: string }) {
+  const { status, scene } = owlbearConnection.value;
+  const ready = status === "connected";
+  if (!scene?.sceneReady || !(ready || status === "synchronizing")) return null;
+  const mapping = owlbearStore.value.encounters[activeEncounter().id]?.scenes[
+    scene.sceneId
+  ]?.mappings.find((entry) => entry.instanceId === instanceId);
+  if (!mapping || mapping.missing || !mapping.tokenIds.length) return null;
+  return (
+    <ShowTokenButtons
+      name={name}
+      tokens={mapping.tokenIds.length}
+      ready={ready}
+      disabled={!ready}
+      onShow={(action) =>
+        void (action === "select" ? selectCombatant(instanceId) : focusCombatant(instanceId))
+      }
+    />
+  );
+}
+
+/** Whether any creature of this fight is on the map being played. */
+export function owlbearHasTokens(): boolean {
+  const { status, scene, linkedInstances } = owlbearConnection.value;
+  return (
+    Boolean(scene?.sceneReady) &&
+    (status === "connected" || status === "synchronizing") &&
+    linkedInstances > 0
+  );
+}
+
 /** Compact map tools share the existing Stamina row. */
 export function OwlbearTokenActions({
   instanceId,
@@ -209,40 +296,13 @@ export function OwlbearTokenActions({
       >
         {visible ? <EyeIcon /> : <EyeOffIcon />}
       </button>
-      <button
-        type="button"
-        class="owlbear-token-action owlbear-token-select"
+      <ShowTokenButtons
+        name={name}
+        tokens={tokens}
+        ready={ready}
         disabled={!ready || pending !== null}
-        aria-label={`Select ${name} in Owlbear`}
-        title={
-          ready
-            ? `Select ${tokens === 1 ? "this token" : `all ${tokens} linked tokens`} in Owlbear`
-            : "Reconnect to Owlbear to select tokens"
-        }
-        onClick={(event) => {
-          event.stopPropagation();
-          void run("select");
-        }}
-      >
-        <CursorIcon />
-      </button>
-      <button
-        type="button"
-        class="owlbear-token-action owlbear-token-locate"
-        disabled={!ready || pending !== null}
-        aria-label={`Locate ${name} in Owlbear`}
-        title={
-          ready
-            ? "Pan the Owlbear map to the linked tokens without changing zoom"
-            : "Reconnect to Owlbear to locate tokens"
-        }
-        onClick={(event) => {
-          event.stopPropagation();
-          void run("locate");
-        }}
-      >
-        <LocateIcon />
-      </button>
+        onShow={(action) => void run(action)}
+      />
     </div>
   );
 }

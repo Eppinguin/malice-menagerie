@@ -27,14 +27,14 @@ const HOLD_MS = 450;
    actions and villain actions), so nothing that fires between turns is left
    buried in a column. */
 
-const alive = (instances: CombatInstance[]) =>
+export const alive = (instances: CombatInstance[]) =>
   instances.filter((instance) => instance.currentStamina > 0);
 /** Tracked triggered actions: a free triggered action never counts against the round's limit. */
-const tracked = (item: IndexedFeature) => item.slot === "trigger" && !item.free;
+export const tracked = (item: IndexedFeature) => item.slot === "trigger" && !item.free;
 /** A creature with no triggered action left this round: used up, or Dazed. */
-const reacted = (instance: CombatInstance, capacity: number) =>
+export const reacted = (instance: CombatInstance, capacity: number) =>
   instance.reactions.length >= capacity || isDazed(instance);
-const usesOf = (instance: CombatInstance, name: string) =>
+export const usesOf = (instance: CombatInstance, name: string) =>
   instance.reactions.filter((used) => used.name === name).length;
 
 /** Bring an ability into view in its column and wash it with the highlighter,
@@ -47,14 +47,19 @@ export function jumpToFeature(path: string, index: number) {
   const board = lane?.parentElement;
   if (!lane || !target || !board) return;
   const behavior: ScrollBehavior = prefersReducedMotion() ? "auto" : "smooth";
-  const phone = matchMedia(PHONE).matches;
+  // The list's statblock page keeps its own scroll on every screen.
+  const phone = matchMedia(PHONE).matches && !lane.closest(".run-list");
   const flash = () => {
     target.classList.remove("feature-flash");
     void target.offsetWidth;
     target.classList.add("feature-flash");
-    target.addEventListener("animationend", () => target.classList.remove("feature-flash"), {
-      once: true,
-    });
+    const done = (event: AnimationEvent) => {
+      // Marks drawn inside the ability (a tick) end their own animations here too.
+      if (event.target !== target) return;
+      target.classList.remove("feature-flash");
+      target.removeEventListener("animationend", done);
+    };
+    target.addEventListener("animationend", done);
   };
   if (!phone) {
     // Bring the lane on to the board, then the ability up its own column.
@@ -65,12 +70,14 @@ export function jumpToFeature(path: string, index: number) {
     )
       board.scrollTo({ left: laneLeft, behavior });
     // The lane scrolls as a whole under its pinned name band.
-    const scroller = [lane.querySelector<HTMLElement>(".statblock-body"), lane].find(
-      (el) => el && el.scrollHeight > el.clientHeight + 1,
-    );
+    const scroller = [
+      lane.querySelector<HTMLElement>(".statblock-body"),
+      lane,
+      lane.closest<HTMLElement>(".list-page"),
+    ].find((el) => el && el.scrollHeight > el.clientHeight + 1);
     if (scroller) {
       const band = lane.querySelector<HTMLElement>(".lane-band");
-      const pinned = scroller === lane && band ? band.offsetHeight : 0;
+      const pinned = scroller.contains(lane) && band ? band.offsetHeight : 0;
       const top =
         scroller.scrollTop +
         target.getBoundingClientRect().top -
@@ -97,7 +104,7 @@ export function jumpToFeature(path: string, index: number) {
   } else down();
 }
 
-function MaliceCost({ value, short }: { value: number; short?: boolean }) {
+export function MaliceCost({ value, short }: { value: number; short?: boolean }) {
   return (
     <span class={`watch-cost ${short ? "short" : ""}`} title={`${value} Malice`}>
       {value}
@@ -116,6 +123,7 @@ function MarkBox({
   spent,
   label,
   ordinal,
+  bang,
   count,
   seed,
   title,
@@ -128,6 +136,8 @@ function MarkBox({
   /** Keeps the tick's hand-drawn shape when the label changes; the label by default. */
   seed?: string | undefined;
   ordinal?: number | undefined;
+  /** Print "!" in the empty box, where nothing around it says "triggered". */
+  bang?: boolean | undefined;
   /** Uses so far: past one, the Director's pen writes the number on the
       box's corner beside the tick. */
   count?: number | undefined;
@@ -153,6 +163,8 @@ function MarkBox({
       onPointerDown={
         onUndo
           ? (event) => {
+              // A hold that slid off the box never got its click: forget it here.
+              hold.current = null;
               if (event.button !== 0) return;
               const press = { timer: 0, x: event.clientX, y: event.clientY, fired: false };
               press.timer = window.setTimeout(() => {
@@ -195,6 +207,10 @@ function MarkBox({
         <PenTick seed={seed ?? label} />
       ) : ordinal ? (
         <span class="mark-ordinal">{ordinal}</span>
+      ) : bang ? (
+        <span class="mark-bang" aria-hidden="true">
+          !
+        </span>
       ) : null}
       {on && count && count > 1 ? (
         <span class="mark-count" aria-hidden="true">
@@ -210,14 +226,16 @@ function MarkBox({
     again for each further use, and the count is pen-written on the box's
     corner; once it has none left the next tap clears this one back to empty.
     Press and hold (or right-click) takes back a single use. */
-function ReactionMarks({
+export function ReactionMarks({
   item,
   lane,
   capacity,
+  bang,
 }: {
   item: IndexedFeature;
   lane: CombatInstance[];
   capacity: number;
+  bang?: boolean;
 }) {
   const many = lane.length > 1;
   return (
@@ -234,6 +252,7 @@ function ReactionMarks({
             on={uses > 0}
             spent={uses === 0 && full}
             ordinal={ordinal}
+            bang={bang}
             count={uses}
             seed={`${instance.id}:${item.name}`}
             label={`${instance.name}: ${item.name}${capacity > 1 ? `, used ${uses} of ${capacity}` : ""}`}
@@ -320,7 +339,12 @@ export function abilityMarks(monster: Monster, lane: CombatInstance[], featureIn
 
 /** The villain actions in the fight, as numbered boxes on the strip's own
     line: one per round across the whole encounter, each once. */
-function VillainTrack() {
+export function VillainTrack({
+  onShow = (path, _instanceId, index) => jumpToFeature(path, index),
+}: {
+  /** Bring a villain action into view. */
+  onShow?: (path: string, instanceId: string, index: number) => void;
+}) {
   void monstersVersion.value; // its own subscription: signals skip a child whose props didn't change
   const rows: { path: string; instance: CombatInstance; items: IndexedFeature[] }[] = [];
   for (const [path, lane] of groupInstancesByMonster()) {
@@ -344,7 +368,7 @@ function VillainTrack() {
             onClick={() => {
               const next =
                 items.find((item) => !instance.villainRounds[(item.villain ?? 1) - 1]) ?? items[0];
-              if (next) jumpToFeature(path, next.index);
+              if (next) onShow(path, instance.id, next.index);
             }}
           >
             {instance.name}

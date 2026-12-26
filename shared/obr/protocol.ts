@@ -160,6 +160,8 @@ const MAX_SQUAD_SIZE = 99;
 
 export const LIMITS = {
   combatantsPerRequest: 200,
+  /** Tokens in Rings that Malice didn't send, reported for hero turns. */
+  turnTokens: 60,
   nameLength: 120,
   /** Five million Stamina is far beyond any published statblock. */
   stamina: 5_000_000,
@@ -274,11 +276,50 @@ export interface InitiativeCombatant {
   turnsTaken: number;
 }
 
+/** A token in Rings that Malice didn't send: usually a player's. Malice
+ * matches it to a hero by name; only its turn is ever written. */
+export interface TurnToken {
+  tokenId: string;
+  /** The token's name and, when it differs, the label shown under it. */
+  names: string[];
+  turns: number;
+  turnsTaken: number;
+}
+
 export interface InitiativeState {
   expectedSceneId?: string;
   encounterId: string;
   round: number;
   combatants: InitiativeCombatant[];
+}
+
+/** Spend or give back the turn of tokens reported as TurnToken. */
+export interface HeroTurnsRequest {
+  expectedSceneId: string;
+  turns: { tokenId: string; spent: boolean }[];
+}
+
+/** Select a player's token on the map, or bring it into view. */
+export interface ShowHeroTokenRequest {
+  expectedSceneId: string;
+  tokenId: string;
+  action: "select" | "locate";
+}
+
+function isTurnTokens(value: unknown): value is TurnToken[] {
+  return Array.isArray(value) && value.length <= LIMITS.turnTokens && value.every(isTurnToken);
+}
+
+function isTurnToken(value: unknown): value is TurnToken {
+  return (
+    isRecord(value) &&
+    isString(value["tokenId"], 200) &&
+    Array.isArray(value["names"]) &&
+    value["names"].length <= 2 &&
+    value["names"].every((name) => isString(name, LIMITS.nameLength)) &&
+    isBoundedInt(value["turns"], 1, 100) &&
+    isBoundedInt(value["turnsTaken"], 0, value["turns"] as number)
+  );
 }
 
 export function isInitiativeState(value: unknown): value is InitiativeState {
@@ -311,6 +352,8 @@ export interface SceneState {
   scene: SceneSummary;
   mappings: TokenMapping[];
   initiative?: InitiativeState;
+  /** Present while Rings sync is on, whether or not any monster is linked. */
+  turnTokens?: TurnToken[];
   minionGroups: MinionGroupSummary[];
   /** Tokens carry this integration's identity but no live Malice combatant. */
   orphanTokens: { tokenId: string; encounterId: string; instanceId: string; name: string }[];
@@ -372,6 +415,8 @@ export const COMMAND_TYPES = [
   "UPDATE_COMBATANT",
   "UPDATE_COMBATANTS",
   "SYNC_INITIATIVE",
+  "SET_HERO_TURNS",
+  "SHOW_HERO_TOKEN",
   "SELECT_COMBATANT",
   "FOCUS_COMBATANT",
   "SET_VISIBILITY",
@@ -390,6 +435,7 @@ export const EVENT_TYPES = [
   "IMPORT_FAILED",
   "COMBATANT_UPDATED",
   "INITIATIVE_UPDATED",
+  "TURN_TOKENS_UPDATED",
   "TOKEN_DELETED",
   "SELECTION_CHANGED",
   "SYNC_CONFLICT",
@@ -517,6 +563,8 @@ export interface CommandPayloadMap {
   UPDATE_COMBATANT: UpdateRequest;
   UPDATE_COMBATANTS: UpdatesRequest;
   SYNC_INITIATIVE: InitiativeState;
+  SET_HERO_TURNS: HeroTurnsRequest;
+  SHOW_HERO_TOKEN: ShowHeroTokenRequest;
   SELECT_COMBATANT: SelectionRequest;
   FOCUS_COMBATANT: SelectionRequest;
   SET_VISIBILITY: SetVisibilityRequest;
@@ -711,6 +759,26 @@ export function validateCommand(
       return isInitiativeState(payload)
         ? { ok: true, value: payload }
         : invalid("Bad initiative state.");
+    case "SET_HERO_TURNS": {
+      const turns = payload["turns"];
+      return isString(payload["expectedSceneId"], 200) &&
+        Array.isArray(turns) &&
+        turns.length <= LIMITS.turnTokens &&
+        turns.every(
+          (entry) =>
+            isRecord(entry) &&
+            isString(entry["tokenId"], 200) &&
+            typeof entry["spent"] === "boolean",
+        )
+        ? { ok: true, value: payload }
+        : invalid("Bad hero turns.");
+    }
+    case "SHOW_HERO_TOKEN":
+      return isString(payload["expectedSceneId"], 200) &&
+        isString(payload["tokenId"], 200) &&
+        (payload["action"] === "select" || payload["action"] === "locate")
+        ? { ok: true, value: payload }
+        : invalid("Bad hero token request.");
     case "CONNECT": {
       const encounterId = payload["encounterId"];
       if (typeof payload["appVersion"] !== "string") return invalid("Missing app version.");
@@ -867,6 +935,10 @@ export function validateEvent(type: BridgeEventType, payload: unknown): Validati
       return isString(payload["sceneId"], 200) && isInitiativeState(payload["initiative"])
         ? { ok: true, value: payload }
         : invalid("Bad initiative event.");
+    case "TURN_TOKENS_UPDATED":
+      return isString(payload["sceneId"], 200) && isTurnTokens(payload["tokens"])
+        ? { ok: true, value: payload }
+        : invalid("Bad turn tokens event.");
     case "CONNECTED": {
       if (!isString(payload["extensionVersion"], 40)) return invalid("Bad extension version.");
       const scene = payload["scene"];
@@ -1054,6 +1126,7 @@ function isSceneState(value: unknown): value is SceneState {
   const orphans = value["orphanTokens"];
   return (
     (value["initiative"] === undefined || isInitiativeState(value["initiative"])) &&
+    (value["turnTokens"] === undefined || isTurnTokens(value["turnTokens"])) &&
     Array.isArray(mappings) &&
     mappings.length <= 5_000 &&
     mappings.every(isTokenMapping) &&
@@ -1167,6 +1240,8 @@ export function validateResponse(
     case "DICE_CONTROL":
     case "UPDATE_COMBATANT":
     case "SYNC_INITIATIVE":
+    case "SET_HERO_TURNS":
+    case "SHOW_HERO_TOKEN":
     case "SELECT_COMBATANT":
     case "FOCUS_COMBATANT":
       return isRecord(payload) ? { ok: true, value: payload } : invalid("Bad command response.");

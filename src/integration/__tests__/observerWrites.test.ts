@@ -938,3 +938,123 @@ it("preserves non-MINION Seamus group entries when merging raw minion groups", (
     },
   ]);
 });
+
+it("reports a hero's turn spent while Malice was writing its own", async () => {
+  vi.useFakeTimers();
+  forgetSceneIdentity();
+  const initiativeKey = "rodeo.owlbear.colored-rings/initiative";
+  const listed = (id: string, metadata: Record<string, unknown> = {}) =>
+    ({
+      id,
+      type: "IMAGE",
+      name: id,
+      layer: "CHARACTER",
+      scale: { x: 1, y: 1 },
+      metadata: { [initiativeKey]: { type: "ALWAYS", turns: 1, turnsMaximum: 1 }, ...metadata },
+    }) as unknown as Item;
+  world.items = [
+    listed("goblin", {
+      [TOKEN_METADATA_KEY]: {
+        v: 1,
+        encounterId: "enc",
+        instanceId: "a",
+        name: "Goblin",
+        kind: "creature",
+      },
+    }),
+    listed("Ash"),
+  ];
+  world.metadata = { [SCENE_METADATA_KEY]: { sceneId: "scene" } };
+  const emit = vi.fn();
+  const observer = new SceneObserver({ emit, onSceneChanged: vi.fn(), onSceneLost: vi.fn() });
+  observer.setEncounter("enc");
+  observer.start();
+  await observer.rebaseline();
+  world.onItems?.(world.items);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(emit).not.toHaveBeenCalled();
+  const resume = observer.suspendWrites();
+  for (const item of world.items)
+    (item.metadata[initiativeKey] as Record<string, unknown>)["turns"] = 0;
+  world.onItems?.(world.items);
+  await observer.rebaselineInitiative();
+  resume();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(emit).toHaveBeenCalledTimes(1);
+  expect(emit).toHaveBeenCalledWith("TURN_TOKENS_UPDATED", {
+    sceneId: "scene",
+    tokens: [{ tokenId: "Ash", names: ["Ash"], turns: 1, turnsTaken: 1 }],
+  });
+  observer.stop();
+});
+
+it("reports hero turns before any monster is on the map", async () => {
+  vi.useFakeTimers();
+  forgetSceneIdentity();
+  const initiativeKey = "rodeo.owlbear.colored-rings/initiative";
+  world.items = [
+    {
+      id: "Ash",
+      type: "IMAGE",
+      name: "Ash",
+      layer: "CHARACTER",
+      scale: { x: 1, y: 1 },
+      metadata: { [initiativeKey]: { type: "ALWAYS", turns: 1 } },
+    } as unknown as Item,
+  ];
+  world.metadata = { [SCENE_METADATA_KEY]: { sceneId: "scene" } };
+  const emit = vi.fn();
+  const observer = new SceneObserver({ emit, onSceneChanged: vi.fn(), onSceneLost: vi.fn() });
+  observer.setEncounter("enc");
+  observer.start();
+  await observer.rebaseline();
+  (world.items[0]!.metadata[initiativeKey] as Record<string, unknown>)["turns"] = 0;
+  world.onItems?.(world.items);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(emit.mock.calls).toEqual([
+    [
+      "TURN_TOKENS_UPDATED",
+      { sceneId: "scene", tokens: [{ tokenId: "Ash", names: ["Ash"], turns: 1, turnsTaken: 1 }] },
+    ],
+  ]);
+  observer.stop();
+});
+
+it("doesn't echo hero turns Malice wrote, but reports another hero's from the same moment", async () => {
+  vi.useFakeTimers();
+  forgetSceneIdentity();
+  const initiativeKey = "rodeo.owlbear.colored-rings/initiative";
+  const hero = (id: string) =>
+    ({
+      id,
+      type: "IMAGE",
+      name: id,
+      layer: "CHARACTER",
+      scale: { x: 1, y: 1 },
+      metadata: { [initiativeKey]: { type: "ALWAYS", turns: 1 } },
+    }) as unknown as Item;
+  const spend = (index: number) => {
+    (world.items[index]!.metadata[initiativeKey] as Record<string, unknown>)["turns"] = 0;
+  };
+  world.items = [hero("Ash"), hero("Mira")];
+  world.metadata = { [SCENE_METADATA_KEY]: { sceneId: "scene" } };
+  const emit = vi.fn();
+  const observer = new SceneObserver({ emit, onSceneChanged: vi.fn(), onSceneLost: vi.fn() });
+  observer.setEncounter("enc");
+  observer.start();
+  await observer.rebaseline();
+  const write = async (during: () => void) => {
+    const resume = observer.suspendWrites();
+    during();
+    await observer.refreshCache();
+    observer.markHeroTurnsWritten([{ tokenId: "Ash", spent: true }]);
+    resume();
+    await vi.advanceTimersByTimeAsync(200);
+  };
+  await write(() => spend(0));
+  expect(emit).not.toHaveBeenCalled();
+  await write(() => spend(1));
+  expect(emit).toHaveBeenCalledTimes(1);
+  expect(emit.mock.calls[0]![1].tokens[1]).toMatchObject({ tokenId: "Mira", turnsTaken: 1 });
+  observer.stop();
+});

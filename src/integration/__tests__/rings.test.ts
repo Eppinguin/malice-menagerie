@@ -45,6 +45,9 @@ import {
   RINGS_SHAPE_KEY,
   RINGS_SCENE_KEY,
   readRingsInitiative,
+  heroTokenIds,
+  readTurnTokens,
+  setHeroTurns,
   syncRingsInitiative,
 } from "../../../obr/src/rings.ts";
 import { forgetSceneIdentity } from "../../../obr/src/scene.ts";
@@ -438,4 +441,93 @@ it("produces finite ring geometry even when token.grid.dpi is zero", async () =>
   expect(Number.isFinite(ring.position.y)).toBe(true);
   expect(Number.isFinite(ring.scale.x) && ring.scale.x > 0).toBe(true);
   expect(Number.isFinite(ring.scale.y) && ring.scale.y > 0).toBe(true);
+});
+
+it("reports the turns of tokens in Rings that Malice didn't send, which monster sync leaves alone", async () => {
+  const player = (id: string, extra: Record<string, unknown> = {}) =>
+    ({ ...token(id), metadata: {}, ...extra }) as unknown as Item;
+  const ring = (attachedTo: string) =>
+    ({
+      id: `ring-${attachedTo}`,
+      type: "SHAPE",
+      attachedTo,
+      scale: { x: 1, y: 1 },
+      style: { strokeColor: "#85ff66" },
+      metadata: { [RINGS_SHAPE_KEY]: { enabled: true } },
+    }) as unknown as Item;
+  world.items.push(
+    player("ash", { text: { plainText: "Ash Thornwood" } }),
+    ring("ash"), // ringed, never clicked: no metadata of its own yet
+    player("mira", { metadata: { [RINGS_TOKEN_KEY]: { type: "ALWAYS", turns: 0 } } }),
+    player("scenery"), // not in Rings
+    player("prop", { layer: "PROP" }),
+    ring("prop"),
+  );
+  const before = structuredClone(world.items.slice(2));
+  await syncRingsInitiative(state());
+  expect(world.items.slice(2, 2 + before.length)).toEqual(before);
+  const others = readTurnTokens(world.items);
+  expect(others).toEqual([
+    { tokenId: "ash", names: ["ash", "Ash Thornwood"], turns: 1, turnsTaken: 0 },
+    { tokenId: "mira", names: ["mira"], turns: 1, turnsTaken: 1 },
+  ]);
+  const valid = (tokens: unknown) =>
+    validateEvent("TURN_TOKENS_UPDATED", { sceneId: "scene", tokens }).ok;
+  expect(valid(others)).toBe(true);
+  expect(valid([{ ...others[0], turnsTaken: 2 }])).toBe(false);
+  expect(valid("all")).toBe(false);
+});
+
+it("writes only the turn of listed player tokens", async () => {
+  const listed = (id: string, data: Record<string, unknown>) =>
+    ({
+      ...token(id),
+      metadata: { keep: 1, [RINGS_TOKEN_KEY]: { type: "ALWAYS", catagory: "Party", ...data } },
+    }) as unknown as Item;
+  world.items.push(
+    listed("ash", { turns: 2, turnsMaximum: 2, reactions: 0, active: true }),
+    listed("mira", { turns: 0 }),
+    listed("scenery", { type: "RING" }),
+  );
+  const untouched = structuredClone([world.items[0], world.items[1], world.items[4]]);
+  await setHeroTurns({
+    expectedSceneId: "scene",
+    turns: [
+      { tokenId: "ash", spent: true },
+      { tokenId: "mira", spent: false },
+      { tokenId: "a", spent: true },
+      { tokenId: "scenery", spent: true },
+      { tokenId: "gone", spent: true },
+    ],
+  });
+  expect([world.items[0], world.items[1], world.items[4]]).toEqual(untouched);
+  expect(world.items[2]!.metadata).toEqual({
+    keep: 1,
+    [RINGS_TOKEN_KEY]: {
+      type: "ALWAYS",
+      catagory: "Party",
+      turns: 0,
+      turnsMaximum: 2,
+      reactions: 0,
+      active: true,
+    },
+  });
+  expect(world.items[3]!.metadata[RINGS_TOKEN_KEY]).toMatchObject({ turns: 1, active: false });
+  await expect(setHeroTurns({ expectedSceneId: "other", turns: [] })).rejects.toThrow();
+});
+
+it("shows a token only while it is a player's token in Rings, in the scene that was asked about", async () => {
+  world.items.push({
+    ...token("ash"),
+    metadata: { [RINGS_TOKEN_KEY]: { type: "ALWAYS" } },
+  } as unknown as Item);
+  const ask = (tokenId: string, expectedSceneId = "scene") =>
+    heroTokenIds({ expectedSceneId, tokenId, action: "select" });
+  await expect(ask("ash")).resolves.toEqual(["ash"]);
+  await expect(ask("a")).rejects.toThrow("no longer in Rings");
+  await expect(ask("ash", "other")).rejects.toThrow();
+  const valid = (action: unknown) =>
+    validateCommand("SHOW_HERO_TOKEN", { expectedSceneId: "scene", tokenId: "ash", action }).ok;
+  expect(valid("locate")).toBe(true);
+  expect(valid("delete")).toBe(false);
 });

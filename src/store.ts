@@ -101,6 +101,7 @@ import type {
   EncounterView,
   FacetKey,
   Group,
+  Hero,
   HomebrewMalice,
   HomebrewMonster,
   HomebrewOrigin,
@@ -112,6 +113,7 @@ import type {
   NegotiationLogEntry,
   NegotiationTrait,
   PowerRollResult,
+  RunLayout,
   SectionName,
   SortKey,
   UIState,
@@ -173,6 +175,8 @@ function defaultState(): AppState {
       search: "",
       maliceDockOpen: maliceDockDefault(),
       watchOpen: maliceDockDefault(),
+      runLayout: "board",
+      listHeroes: false,
       maliceLibraryOpen: false,
       sort: "name",
       filtersOpen: false,
@@ -198,6 +202,7 @@ const maliceDockDefault = (): boolean =>
   typeof window === "undefined" || !window.matchMedia?.("(max-width: 620px)").matches;
 
 export const MAX_TURNS = 9;
+const MAX_HEROES = 12;
 
 /** Turns and turns taken, reading the older single `acted` flag when that is
     all a saved encounter has. */
@@ -273,11 +278,23 @@ function sanitizeEncounter(value: unknown, index: number): Encounter {
   if (isRecord(value["party"])) {
     const party = value["party"];
     base.party = {
-      heroes: clampInt(party["heroes"], 1, 12),
+      heroes: clampInt(party["heroes"], 1, MAX_HEROES),
       level: clampInt(party["level"], 1, 10),
       victories: clampInt(party["victories"], 0, 20),
       bonusMalice: clampInt(party["bonusMalice"], 0, 99),
     };
+  }
+
+  if (Array.isArray(value["heroes"])) {
+    base.heroes = value["heroes"].slice(0, MAX_HEROES).map((raw): Hero =>
+      isRecord(raw)
+        ? {
+            name: asString(raw["name"], ""),
+            acted: asBool(raw["acted"], false),
+            conditions: asStringArray(raw["conditions"]),
+          }
+        : { name: "", acted: false, conditions: [] },
+    );
   }
 
   if (Array.isArray(value["groups"])) {
@@ -630,6 +647,8 @@ function sanitizeState(value: unknown): AppState {
       search: looksLikeImport(asString(ui["search"], "")) ? "" : asString(ui["search"], ""),
       maliceDockOpen: asBool(ui["maliceDockOpen"], maliceDockDefault()),
       watchOpen: asBool(ui["watchOpen"], maliceDockDefault()),
+      runLayout: ui["runLayout"] === "list" ? "list" : "board",
+      listHeroes: asBool(ui["listHeroes"], false),
       maliceLibraryOpen: asBool(ui["maliceLibraryOpen"], false),
       sort: sort === "level" || sort === "ev" ? sort : "name",
       filtersOpen: asBool(ui["filtersOpen"], false),
@@ -793,6 +812,7 @@ export function liveNegotiation(prop: Negotiation): Negotiation {
 export interface MutableDraft {
   view: EncounterView;
   party: AppState["encounters"][number]["party"];
+  heroes: Hero[] | undefined;
   groups: AppState["encounters"][number]["groups"];
   activePrepGroupId: string;
   encounter: AppState["encounters"][number]["items"];
@@ -813,6 +833,13 @@ function draftView(app: AppState, enc: Encounter): MutableDraft {
     },
     set party(value) {
       enc.party = value;
+    },
+    get heroes() {
+      return enc.heroes;
+    },
+    set heroes(value) {
+      if (value) enc.heroes = value;
+      else delete enc.heroes;
     },
     get groups() {
       return enc.groups;
@@ -1191,7 +1218,7 @@ export function updateParty(values: {
     (draft) => {
       const enc = activeEncounter();
       const pristine = !hasCombatProgress(enc);
-      draft.party.heroes = clampInt(values.heroes, 1, 12);
+      draft.party.heroes = clampInt(values.heroes, 1, MAX_HEROES);
       draft.party.level = clampInt(values.level, 1, 10);
       draft.party.victories = clampInt(values.victories, 0, 20);
       draft.party.bonusMalice = clampInt(values.bonusMalice, 0, 99);
@@ -1214,6 +1241,15 @@ function defaultEncounterName(existing: Encounter[]): string {
   }
 }
 
+/** The same heroes usually play the next fight: their names, from the most
+    recently used encounter that has any. */
+function latestHeroNames(app: AppState): Hero[] | null {
+  const named = app.encounters
+    .filter((enc) => enc.heroes?.some((hero) => hero.name))
+    .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  return named?.heroes ? restedHeroes(named.heroes) : null;
+}
+
 /** Create a fresh empty encounter, make it active, and stay in the current lens (Prep or Run). */
 export function createEncounter(): string {
   let newId = "";
@@ -1222,6 +1258,8 @@ export function createEncounter(): string {
   mutateApp(
     (draft) => {
       const enc = newEncounter(defaultEncounterName(draft.encounters));
+      const names = latestHeroNames(draft);
+      if (names) enc.heroes = names;
       enc.view = inCombat ? "combat" : "builder";
       enc.activePrepGroupId = (enc.groups[0] as Group).id;
       draft.encounters.push(enc);
@@ -1379,6 +1417,7 @@ export function resetActiveEncounter(): void {
       draft.activePrepGroupId = (draft.groups[0] as Group).id;
       draft.encounter = [];
       draft.combat = defaultCombat();
+      if (draft.heroes) draft.heroes = restedHeroes(draft.heroes);
       draft.view = "builder";
     },
     { label: "Cleared encounter" },
@@ -1720,6 +1759,7 @@ export function hasCombatProgress(enc: Encounter): boolean {
   if (!c.active) return false;
   if (c.round > 1) return true;
   if (c.activeEffects.length > 0) return true;
+  if (heroRoster(enc).some((hero) => hero.acted || hero.conditions.length)) return true;
   if (c.instances.length > 0 && c.malice !== partyMath(enc.party).roundOne) return true;
   return c.instances.some(
     (inst) =>
@@ -2287,6 +2327,7 @@ export async function startCombat(options: { switchView?: boolean } = {}): Promi
       selectedMaliceFeatureIds: [],
       maliceSelectionInitialized: false,
     };
+    if (draft.heroes) draft.heroes = restedHeroes(draft.heroes);
     if (options.switchView !== false) draft.view = "combat";
   });
   if (options.switchView === false)
@@ -2384,6 +2425,7 @@ export async function resetCombat(encounterId?: string): Promise<void> {
         selectedMaliceFeatureIds: target.combat.selectedMaliceFeatureIds,
         maliceSelectionInitialized: target.combat.maliceSelectionInitialized,
       };
+      if (target.heroes) target.heroes = restedHeroes(target.heroes);
       target.updatedAt = Date.now();
     },
     { label: `Reset combat (${encounter.name})` },
@@ -2413,6 +2455,9 @@ export function nextRound(): void {
       draft.combat.instances.forEach((instance) => {
         instance.turnsTaken = 0;
         instance.reactions = [];
+      });
+      draft.heroes?.forEach((hero) => {
+        hero.acted = false;
       });
     },
     { label: `Round ${next}`, kind: `round:${enc.id}:${next}` },
@@ -2457,6 +2502,9 @@ export function previousRound(): void {
         const saved = prevMarks?.get(instance.id);
         instance.turnsTaken = saved ? Math.min(instance.turns, saved.turnsTaken) : 0;
         instance.reactions = saved ? saved.reactions : [];
+      });
+      draft.heroes?.forEach((hero, seat) => {
+        hero.acted = prevEnc?.heroes?.[seat]?.acted ?? false;
       });
       if (prevEffects) {
         const existingIds = new Set(draft.combat.activeEffects.map((effect) => effect.id));
@@ -2506,6 +2554,98 @@ export function markTurn(instanceId: string, index: number): void {
         index < instance.turnsTaken ? index : Math.min(instance.turns, index + 1);
     },
     { label: `${clearing ? "Unmarked" : "Marked"} turn for ${inst.name}` },
+  );
+}
+
+/** Turns taken and turns to take by the standing creatures, in one group or
+    the whole fight. Counted in turns, so a solo's second one stays open; the
+    downed have none left to take. */
+export function turnTally(groupId?: string): { taken: number; turns: number } {
+  const members = activeEncounter().combat.instances.filter(
+    (item) => item.currentStamina > 0 && (groupId === undefined || item.groupId === groupId),
+  );
+  return {
+    taken: members.reduce((sum, item) => sum + item.turnsTaken, 0),
+    turns: members.reduce((sum, item) => sum + item.turns, 0),
+  };
+}
+
+/** The group's own box: every turn of every standing creature, a solo's later
+    ones too. With none left, it clears them. */
+export function markGroupTurn(groupId: string): void {
+  const group = activeEncounter().groups.find((item) => item.id === groupId);
+  const { taken, turns } = turnTally(groupId);
+  if (!group || !turns) return;
+  const clearing = taken >= turns;
+  mutate(
+    (draft) => {
+      for (const instance of draft.combat.instances) {
+        if (instance.groupId !== groupId || instance.currentStamina <= 0) continue;
+        instance.turnsTaken = clearing ? 0 : instance.turns;
+      }
+    },
+    { label: `${clearing ? "Unmarked" : "Marked"} group ${group.name}` },
+  );
+}
+
+// ---------- Heroes in the Run list ----------
+
+/** The same heroes, fresh for a new fight. */
+function restedHeroes(heroes: Hero[]): Hero[] {
+  return heroes.map(({ name }) => ({ name, acted: false, conditions: [] }));
+}
+
+/** One hero per seat at the table, whether or not they have been named. */
+export function heroRoster(enc: Encounter): Hero[] {
+  return Array.from(
+    { length: enc.party.heroes },
+    (_, seat) => enc.heroes?.[seat] ?? { name: "", acted: false, conditions: [] },
+  );
+}
+
+export const heroName = (hero: Hero, seat: number): string => hero.name || `Hero ${seat + 1}`;
+
+function mutateHero(seat: number, change: (hero: Hero) => void, label: string): void {
+  mutate(
+    (draft) => {
+      const heroes = (draft.heroes ??= []);
+      while (heroes.length <= seat) heroes.push({ name: "", acted: false, conditions: [] });
+      change(heroes[seat] as Hero);
+    },
+    { label },
+  );
+}
+
+export function renameHero(seat: number, name: string): void {
+  const next = name.trim();
+  mutateHero(seat, (hero) => (hero.name = next), `Renamed to ${next || `Hero ${seat + 1}`}`);
+}
+
+export function toggleHeroTurn(seat: number): void {
+  const hero = heroRoster(activeEncounter())[seat];
+  if (!hero) return;
+  mutateHero(
+    seat,
+    (target) => (target.acted = !hero.acted),
+    `${hero.acted ? "Unmarked" : "Marked"} turn for ${heroName(hero, seat)}`,
+  );
+}
+
+export function toggleHeroCondition(seat: number, condition: string): void {
+  openConditionPickerFor.value = null;
+  const hero = heroRoster(activeEncounter())[seat];
+  if (!hero) return;
+  const has = hero.conditions.includes(condition);
+  mutateHero(
+    seat,
+    (target) => {
+      target.conditions = has
+        ? target.conditions.filter((item) => item !== condition)
+        : [...target.conditions, condition];
+    },
+    has
+      ? `Cleared ${condition} from ${heroName(hero, seat)}`
+      : `${condition} on ${heroName(hero, seat)}`,
   );
 }
 
@@ -3510,6 +3650,25 @@ export function toggleMaliceLibrary(): void {
 export function toggleMaliceDock(): void {
   mutate((draft) => {
     draft.ui.maliceDockOpen = !draft.ui.maliceDockOpen;
+  });
+}
+
+/** The creature whose statblock is open in the Run list. */
+export const listPick = signal<string | null>(null);
+
+export function setRunLayout(layout: RunLayout): void {
+  listPick.value = null;
+  openConditionPickerFor.value = null;
+  mutate((draft) => {
+    draft.ui.runLayout = layout;
+    // The list shows every group, so a filter left on would only be hidden.
+    if (layout === "list") draft.combat.activeGroupFilter = null;
+  });
+}
+
+export function toggleListHeroes(): void {
+  mutate((draft) => {
+    draft.ui.listHeroes = !draft.ui.listHeroes;
   });
 }
 

@@ -16,11 +16,13 @@ import {
   type DiceControlRequest,
   type ImportRequest,
   type ImportResult,
+  type HeroTurnsRequest,
   type InitiativeState,
   type RenameSceneRequest,
   type RenameSceneResponse,
   type SceneState,
   type SelectionRequest,
+  type ShowHeroTokenRequest,
   type SetVisibilityRequest,
   type SetVisibilityResponse,
   type UpdateRequest,
@@ -39,6 +41,8 @@ export interface CommandHandlers {
   sceneState(payload: { encounterId: string | null }): Promise<SceneState>;
   import(payload: ImportRequest): Promise<ImportResult>;
   initiative?(payload: InitiativeState): Promise<void>;
+  heroTurns?(payload: HeroTurnsRequest): Promise<void>;
+  showHeroToken?(payload: ShowHeroTokenRequest): Promise<void>;
   updates(payload: UpdatesRequest): Promise<UpdatesResponse>;
   update(payload: UpdateRequest): Promise<void>;
   select(payload: SelectionRequest): Promise<void>;
@@ -314,6 +318,20 @@ export class BridgeHost {
           if (!this.handlers.initiative)
             throw new Error("Update the Owlbear extension to sync initiative.");
           await this.handlers.initiative(payload as InitiativeState);
+          this.reply(envelope, {});
+          return;
+        }
+        case "SET_HERO_TURNS": {
+          if (!this.handlers.heroTurns)
+            throw new Error("Update the Owlbear extension to sync hero turns.");
+          await this.handlers.heroTurns(payload as HeroTurnsRequest);
+          this.reply(envelope, {});
+          return;
+        }
+        case "SHOW_HERO_TOKEN": {
+          if (!this.handlers.showHeroToken)
+            throw new Error("Update the Owlbear extension to show hero tokens.");
+          await this.handlers.showHeroToken(payload as ShowHeroTokenRequest);
           this.reply(envelope, {});
           return;
         }

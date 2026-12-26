@@ -91,7 +91,7 @@ function featureUsage(feature: MonsterFeature): string {
 export type LaneNav = { index: number; count: number; turnTo: (index: number) => void };
 
 /** Set in pen where a level change rewrote the printed value. */
-function pen(value: unknown, printed: unknown): string | undefined {
+export function pen(value: unknown, printed: unknown): string | undefined {
   return printed !== undefined && String(value) !== String(printed) ? "pen-num" : undefined;
 }
 
@@ -438,7 +438,7 @@ export function LaneHeader({
 
 /** "poison 4" as "Poison **4**": the damage type, then its value in bold so
     the number is what the eye lands on mid-combat. */
-function DamageValue({ text }: { text: string }) {
+export function DamageValue({ text }: { text: string }) {
   const match = /^(.*?)\s+(\S+)$/.exec(text);
   const type = match?.[1] ?? text;
   const label = type.charAt(0).toUpperCase() + type.slice(1);

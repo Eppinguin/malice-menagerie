@@ -16,6 +16,7 @@ import type {
   SceneSummary,
   StatblockRef,
   TokenMapping,
+  TurnToken,
 } from "../../shared/obr/protocol.ts";
 
 export interface OwlbearConnectionState {
@@ -50,6 +51,9 @@ export interface PendingPairingApproval {
   origin: string;
 }
 
+/** Tokens in Rings that Malice didn't send, in the scene they were seen in.
+    Null until a companion that reports them has done so. */
+export const owlbearTurnTokens = signal<{ sceneId: string; tokens: TurnToken[] } | null>(null);
 export const owlbearPanelOpen = signal(false);
 export const owlbearBusy = signal(false);
 export const owlbearUnresolved = signal<UnresolvedStatblock[]>([]);

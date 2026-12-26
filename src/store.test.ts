@@ -13,10 +13,12 @@ import {
   decrementMonster,
   duplicateEncounter,
   hasCombatProgress,
+  heroRoster,
   hiddenFilterCount,
   isPartyLevelWindowActive,
   lastRolls,
   maliceFeaturesForMonster,
+  markGroupTurn,
   markTurn,
   mutateApp,
   nextRound,
@@ -25,18 +27,23 @@ import {
   relevantMaliceGroups,
   removeInstance,
   removeLane,
+  renameHero,
   resetCombat,
   rollCharacteristic,
   selectEncounter,
   setSection,
   setView,
+  setRunLayout,
   startCombat,
   state,
+  toggleHeroCondition,
+  toggleHeroTurn,
   togglePartyLevelWindow,
+  turnTally,
   undoStep,
   updateParty,
 } from "./store.ts";
-import type { MaliceFeature, Monster } from "./types.ts";
+import type { CombatInstance, MaliceFeature, Monster } from "./types.ts";
 
 vi.mock("./data.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./data.ts")>()),
@@ -476,4 +483,81 @@ it("toggles the party-level catalog window around the active party's level", () 
   expect(state.value.ui.levelMin).toBeNull();
   expect(state.value.ui.levelMax).toBeNull();
   expect(isPartyLevelWindowActive(state.value.ui, bounds)).toBe(false);
+});
+
+function fightOf(...creatures: Partial<CombatInstance>[]) {
+  createEncounter();
+  mutateApp(() => {
+    const enc = activeEncounter();
+    enc.combat.active = true;
+    enc.combat.instances = creatures.map((item, i) => ({
+      id: `c${i}`,
+      sourcePath: "test",
+      groupId: enc.groups[0]!.id,
+      kind: "creature",
+      count: 1,
+      name: `Creature ${i}`,
+      currentStamina: 10,
+      maxStamina: 10,
+      turns: 1,
+      turnsTaken: 0,
+      conditions: [],
+      reactions: [],
+      villainRounds: [0, 0, 0],
+      ...item,
+    }));
+  });
+  return activeEncounter().groups[0]!.id;
+}
+const turnsTaken = () => activeEncounter().combat.instances.map((item) => item.turnsTaken);
+
+it("ticks every turn a group has left, leaves the downed out, then clears", () => {
+  const group = fightOf({}, { turns: 2 }, { currentStamina: 0 });
+  markTurn(activeEncounter().combat.instances[1]!.id, 0);
+  markGroupTurn(group);
+  expect(turnsTaken()).toEqual([1, 2, 0]);
+  expect(turnTally()).toEqual({ taken: 3, turns: 3 });
+  markGroupTurn(group);
+  expect(turnsTaken()).toEqual([0, 0, 0]);
+  undoStep();
+  expect(turnsTaken()).toEqual([1, 2, 0]);
+});
+
+it("clears hero turns each round, keeps their conditions, and restores turns on stepping back", () => {
+  fightOf({});
+  toggleHeroTurn(2);
+  toggleHeroCondition(2, "Slowed");
+  nextRound();
+  expect(heroRoster(activeEncounter())[2]).toEqual({
+    name: "",
+    acted: false,
+    conditions: ["Slowed"],
+  });
+  previousRound();
+  expect(heroRoster(activeEncounter())[2]!.acted).toBe(true);
+});
+
+it("keeps one hero per seat and brings their names, not their state, to the next encounter", () => {
+  fightOf({});
+  renameHero(1, " Korrin ");
+  toggleHeroTurn(1);
+  updateParty({ heroes: 1, level: 1, victories: 0, bonusMalice: 0 });
+  expect(heroRoster(activeEncounter())).toHaveLength(1);
+  updateParty({ heroes: 3, level: 1, victories: 0, bonusMalice: 0 });
+  expect(heroRoster(activeEncounter())[1]!.name).toBe("Korrin");
+  createEncounter();
+  expect(heroRoster(activeEncounter())[1]).toEqual({
+    name: "Korrin",
+    acted: false,
+    conditions: [],
+  });
+});
+
+it("drops a group filter when switching to the list, which shows every group", () => {
+  const group = fightOf({});
+  activeEncounter().combat.activeGroupFilter = group;
+  setRunLayout("list");
+  expect(state.value.ui.runLayout).toBe("list");
+  expect(activeEncounter().combat.activeGroupFilter).toBeNull();
+  setRunLayout("board");
 });

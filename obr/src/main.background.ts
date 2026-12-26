@@ -1,5 +1,11 @@
 import { ConnectedDice } from "./dice.ts";
-import { readRingsInitiative, syncRingsInitiative } from "./rings.ts";
+import {
+  readRingsInitiative,
+  readTurnTokens,
+  heroTokenIds,
+  setHeroTurns,
+  syncRingsInitiative,
+} from "./rings.ts";
 import { conditionSyncMode, usesRingsSync } from "./settings.ts";
 import OBR from "@owlbear-rodeo/sdk";
 import {
@@ -130,6 +136,7 @@ async function readSceneState(encounterId: string | null): Promise<SceneState> {
     scene: summary,
     mappings,
     ...(initiative ? { initiative } : {}),
+    ...(encounterId && usesRingsSync() ? { turnTokens: readTurnTokens(items) } : {}),
     minionGroups: groups.map((group) => ({
       id: group.id.slice(0, 160),
       name: boundedName(group.name, "Minions"),
@@ -207,6 +214,17 @@ const handlers: CommandHandlers = {
       resume?.();
     }
   },
+  async heroTurns(payload) {
+    if (!usesRingsSync()) return;
+    const resume = observer?.suspendWrites();
+    try {
+      await setHeroTurns(payload);
+      await observer?.refreshCache();
+      observer?.markHeroTurnsWritten(payload.turns);
+    } finally {
+      resume?.();
+    }
+  },
   async updates(payload) {
     const resume = observer?.suspendWrites();
     try {
@@ -260,6 +278,10 @@ const handlers: CommandHandlers = {
   async focus(payload) {
     const tokens = await tokensForInstance(payload.encounterId, payload.instanceId);
     await focusTokens(tokens.ids);
+  },
+  async showHeroToken(payload) {
+    const ids = await heroTokenIds(payload);
+    await (payload.action === "select" ? selectTokens(ids) : focusTokens(ids));
   },
   async setVisibility(payload) {
     const resume = observer?.suspendWrites();

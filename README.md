@@ -37,7 +37,7 @@ An optional companion extension connects your encounter directly to an Owlbear R
 - **Compatible OBR extensions:**
   - **Draw Steel Tools:** Automatically links official monster statblocks and minion groups (with a searchable picker for ambiguous matches); homebrew monsters sync tokens, Stamina, squads, conditions, and dice without needing an official statblock entry.
   - **Token Labels / Marked!:** Two-way sync for the nine Draw Steel conditions on creatures (per-minion conditions stay on the map).
-  - **Rings Initiative** (opt-in): Two-way sync for activation groups, turns, and rounds.
+  - **Rings Initiative** (opt-in): Two-way sync for activation groups, turns, and rounds. A tracked hero and the player token with the same name share their turn both ways; nothing else on a player's token is changed.
   - **Connected Dice** (opt-in): Rolls Malice ability, characteristic, and Malice power rolls directly in Owlbear (public or GM-only).
 
 ## Development & self-hosting

@@ -266,8 +266,13 @@ Install Seamus Finlayson's Rings Initiative alongside Draw Steel Tools, enable *
 4. In Rings, change the squad carrier's category or outer ring color to match another group. Malice must move the squad together; Prep should follow when all copies of its roster entry moved.
 5. Advance a round from either application. Check the counter, turns, Malice gain, reactions reset in Malice, and effect expiry. Step back and check the round gain refund. Reset turns in Rings without advancing the counter and verify Malice restores turn availability.
 6. Refresh/reconnect. Owlbear's existing turns and grouping must be restored. Add a new monster or grow a squad, send again, and verify new tokens get rings without increasing the squad's turn budget.
-7. Keep hero tokens, another encounter, and manual rings in the scene. Confirm they stay unchanged. Verify Draw Steel Tools Stamina sync still works while changing initiative.
-8. Switch scenes during a sync and confirm a stale request cannot write to the new scene. Disable Rings and confirm token and Stamina operations still work.
+7. Keep hero tokens (with hero tracking off), another encounter, and manual rings in the scene. Confirm they stay unchanged. Verify Draw Steel Tools Stamina sync still works while changing initiative.
+8. Hero turns. In the Run list choose **+ Heroes** on the "To act" line, name a hero like a player's token that is in Rings. Before sending any monster, spend and restore that token's turn in Rings, then send monsters and do it again. The hero is ticked and unticked in Malice each time. Tick and untick the hero in Malice: the token's turn follows in Rings, and its category, reactions and other data stay as they were.
+   - A name with no token, or shared by two, shows a note under the hero and follows nothing. The label under a token counts as its name; case does not matter.
+   - Point at a hero with a matching token in the Run list: **Select** selects that token in Owlbear, **Locate** pans to it without zooming. Do the same on a creature that has a token.
+   - Click the tick quickly several times: both sides end the same.
+   - With heroes spent, press Next round in Malice: the tokens get their turns back in Rings. Do the same with Rings' reset button: round, monsters and heroes are all fresh in Malice.
+9. Switch scenes during a sync and confirm a stale request cannot write to the new scene. Disable Rings and confirm token and Stamina operations still work.
 
 ## Connected Dice
 
