@@ -1034,10 +1034,76 @@ export function clearHistory(): void {
 }
 
 let lastQuotaWarningAt = 0;
+/** The save as this tab last wrote or read it. */
+let lastSaved = readSaved();
+
+function readSaved(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** What tabs share: everything but where each one is looking. */
+function sharedPart(raw: string): string {
+  const { ui, activeEncounterId, activeNegotiationId, encounters, ...rest } = JSON.parse(
+    raw,
+  ) as AppState;
+  void activeEncounterId;
+  void activeNegotiationId;
+  return JSON.stringify([
+    rest,
+    ui?.listHeroes,
+    encounters?.map((encounter) => ({ ...encounter, view: "" })),
+  ]);
+}
+
+/**
+ * Take over what another Malice tab saved, so this one never writes an older
+ * copy back over it. Each tab stays on its own page. Undo steps hold whole
+ * earlier states, so they go: undoing here would undo the other tab's work.
+ */
+export function followSavedState(): void {
+  const raw = readSaved();
+  if (!raw || raw === lastSaved) return;
+  try {
+    const before = lastSaved;
+    if (before && sharedPart(before) === sharedPart(raw)) {
+      lastSaved = raw;
+      return;
+    }
+    const next = sanitizeState(JSON.parse(raw));
+    const here = state.peek();
+    lastSaved = raw;
+    next.ui = { ...here.ui, listHeroes: next.ui.listHeroes };
+    if (next.encounters.some((entry) => entry.id === here.activeEncounterId))
+      next.activeEncounterId = here.activeEncounterId;
+    if (next.negotiations.some((entry) => entry.id === here.activeNegotiationId))
+      next.activeNegotiationId = here.activeNegotiationId;
+    const views = new Map(here.encounters.map((entry) => [entry.id, entry.view]));
+    for (const entry of next.encounters) entry.view = views.get(entry.id) ?? entry.view;
+    syncHomebrewIfChanged(next);
+    historyState.value = startHistory(next);
+    state.value = next;
+  } catch {
+    // An unreadable save is left alone, as it is on load.
+  }
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key === STORAGE_KEY) followSavedState();
+  });
+  // A sleeping tab can miss saves; catch up before the Director edits here.
+  window.addEventListener("focus", followSavedState);
+}
 
 function persist(app: AppState): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(app));
+    const raw = JSON.stringify(app);
+    localStorage.setItem(STORAGE_KEY, raw);
+    lastSaved = raw;
   } catch (error) {
     // Warn when browser storage is full so saves don't silently fail on reload.
     const isQuota =
