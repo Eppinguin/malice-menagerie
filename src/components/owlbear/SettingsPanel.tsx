@@ -242,7 +242,7 @@ export function AppSettingsPanel() {
       if (panel.current?.contains(target)) return;
       if (
         (target as Element).closest?.(
-          ".owlbear-status, .app-settings, .owlbear-dice-pill, .owlbear-send-menu, .edge-menu-backdrop",
+          ".owlbear-status, .app-settings, .owlbear-send-menu, .edge-menu-backdrop",
         )
       )
         return;

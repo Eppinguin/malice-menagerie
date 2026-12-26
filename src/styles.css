@@ -8778,43 +8778,35 @@ body.dragging-encounter-entry .monster-library::before {
   }
 }
 @media (min-width: 621px) {
-  .top-actions:has(.combat-controls) .owlbear-status,
-  .top-actions:has(.combat-controls) .owlbear-dice-pill {
+  .top-actions:has(.combat-controls) .owlbear-status {
     min-height: 50px;
   }
 }
+/* Secondary to the boxed controls beside it: words to press, underlined like the hero count. */
 .owlbear-dice-pill {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 7px;
+  align-self: center;
+  gap: 6px;
   min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid var(--rule-strong);
+  padding: 0 4px;
+  border: 0;
   border-radius: var(--radius);
   background: transparent;
   color: var(--ink-2);
   white-space: nowrap;
   flex-shrink: 0;
-  font-family: var(--font-tab);
-  font-size: 12px;
+  font-family: var(--font-serif);
+  font-size: 14px;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
-  transition:
-    background 0.14s ease,
-    border-color 0.14s ease,
-    color 0.14s ease;
+  transition: color 0.14s ease;
 }
 .owlbear-dice-pill .icon {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
-}
-.owlbear-dice-pill .owlbear-dice-badge {
-  width: 12px;
-  height: 12px;
-  margin-left: -2px;
 }
 .roll-line button[aria-busy="true"],
 .malice-roll-line button[aria-busy="true"],
@@ -8822,38 +8814,53 @@ body.dragging-encounter-entry .monster-library::before {
   opacity: 0.7;
   cursor: wait;
 }
-.owlbear-dice-pill:hover {
-  background: var(--tint);
-  border-color: var(--ink);
+/* As wide as its longest everyday label, so a switch or a roll never moves its neighbours. */
+.owlbear-dice-label {
+  text-align: left;
+}
+.owlbear-dice-label > span {
+  display: inline-block;
+  padding: 4px 0 3px;
+  border-bottom: 1px dashed currentColor;
+}
+.owlbear-dice-label::after {
+  content: "Rolling…";
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.owlbear-dice-pill:hover:not([aria-disabled="true"]) {
   color: var(--ink);
+}
+.owlbear-dice-pill:hover:not([aria-disabled="true"]) .owlbear-dice-label > span {
+  border-bottom-style: solid;
 }
 .owlbear-dice-pill:focus-visible {
   outline: 2px solid var(--pen);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
-.owlbear-dice-pill.private {
-  color: var(--pen);
-  border-color: var(--pen-line);
-}
+.owlbear-dice-pill.private,
 .owlbear-dice-pill.rolling {
-  background: var(--tint);
   color: var(--pen);
-  border-color: var(--pen);
 }
-.owlbear-dice-pill.rolling .icon,
 .owlbear-dice-pill[aria-busy="true"] .icon {
   animation: owlbear-pulse 1.1s ease-in-out infinite;
 }
-.owlbear-dice-pill.unavailable {
-  color: var(--down);
-  border-color: color-mix(in srgb, var(--down) 45%, transparent);
+.owlbear-dice-pill[aria-disabled="true"] {
+  cursor: default;
 }
-@media (max-width: 620px) {
+.owlbear-dice-pill[aria-disabled="true"] .owlbear-dice-label > span {
+  border-bottom-color: transparent;
+}
+.owlbear-dice-pill.offline {
+  color: var(--down);
+}
+
+@media (pointer: coarse) {
   .owlbear-dice-pill {
-    padding: 8px 10px;
-  }
-  .owlbear-dice-pill:not(.rolling) .owlbear-dice-label {
-    display: none;
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 

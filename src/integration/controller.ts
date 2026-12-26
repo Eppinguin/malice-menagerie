@@ -1145,17 +1145,20 @@ export async function retryConnectedDice(): Promise<void> {
   }
 }
 
-export async function setConnectedDiceGmOnly(gmOnly: boolean): Promise<void> {
+/** Resolves to whether Owlbear took the change. */
+export async function setConnectedDiceGmOnly(gmOnly: boolean): Promise<boolean> {
   const active = connection;
-  if (!active) return;
+  if (!active) return false;
   try {
     await active.client.request("DICE_CONTROL", { action: "set-gm-only", gmOnly }, 5_000);
+    return true;
   } catch (error) {
     toast(
       error instanceof Error
         ? error.message
         : "Toggle private rolls from the Malice extension in Owlbear.",
     );
+    return false;
   }
 }
 

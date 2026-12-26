@@ -782,6 +782,15 @@ it("skips shared dice transport when companion reports Connected Dice is off", a
   await expect(pending).resolves.toMatchObject({ dice: [6, 7] });
 });
 
+it("says whether Owlbear took a change of who sees the rolls", async () => {
+  const { setConnectedDiceGmOnly } = await setup();
+  await expect(setConnectedDiceGmOnly(true)).resolves.toBe(true);
+  bridge.clients[0]!.request.mockImplementationOnce(async () => {
+    throw new Error("No answer");
+  });
+  await expect(setConnectedDiceGmOnly(false)).resolves.toBe(false);
+});
+
 it("syncs token visibility both ways, tracks defeated tokens, and prunes deleted encounters", async () => {
   const { setCombatantVisibility, defeatedMappings, mutateApp, owlbearStore, state } =
     await setup();

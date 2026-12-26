@@ -1,14 +1,18 @@
+import { useRef } from "preact/hooks";
 import {
+  cancelSharedRoll,
   owlbearBusy,
   owlbearConnection,
   owlbearLinksItself,
   owlbearPanelOpen,
   owlbearPendingApproval,
   owlbearStore,
+  retryConnectedDice,
+  setConnectedDiceGmOnly,
 } from "../../integration/controller.ts";
 import { encounterSyncSummary, mappingsFor } from "../../integration/identity.ts";
-import { activeEncounter, sharedRollActive } from "../../store.ts";
-import { DiceIcon, EyeOffIcon, SendIcon, SettingsIcon, SyncIcon } from "../Icons.tsx";
+import { activeEncounter, activeView, sharedRollActive, toast } from "../../store.ts";
+import { DiceIcon, SendIcon, SettingsIcon, SyncIcon } from "../Icons.tsx";
 import { openSettingsPanel, toggleSettingsPanel } from "./panelFocus.ts";
 import { sendTokenPress } from "./SendMenu.tsx";
 
@@ -40,52 +44,80 @@ export function AppSettingsButton({
   );
 }
 
-/** Compact Connected Dice status pill in the top bar whenever shared dice are enabled. */
+/** A press aimed at the last state must not act on the one that just replaced it. */
+const PRESS_GUARD_MS = 400;
+
+/** Who sees the next roll, switched in place. Shown in Run while Connected Dice is on. */
 export function OwlbearDiceButton() {
-  const connection = owlbearConnection.value;
-  const settings = connection.settings;
+  const { settings, status } = owlbearConnection.value;
+  const mode = sharedRollActive.value
+    ? "rolling"
+    : settings?.diceStatus === "unavailable"
+      ? "offline"
+      : settings?.diceStatus !== "connected"
+        ? "connecting"
+        : settings.diceGmOnly
+          ? "private"
+          : "public";
+  const shown = useRef({ mode, at: 0 });
+  if (shown.current.mode !== mode) shown.current = { mode, at: Date.now() };
   if (
+    activeView() !== "combat" ||
     !settings?.diceEnabled ||
-    (connection.status !== "connected" && connection.status !== "synchronizing")
+    (status !== "connected" && status !== "synchronizing")
   )
     return null;
-  const rolling = sharedRollActive.value;
-  const unavailable = settings.diceStatus === "unavailable";
-  const connecting = settings.diceStatus === "connecting";
-  const gmOnly = settings.diceGmOnly;
-  const label = rolling
-    ? "Rolling…"
-    : unavailable
-      ? "Dice offline"
-      : connecting
-        ? "Dice…"
-        : gmOnly
-          ? "GM dice"
-          : "Live dice";
-  const title = rolling
-    ? "Waiting for Connected Dice in Owlbear Rodeo — click to open settings or cancel"
-    : unavailable
-      ? "Connected Dice is unavailable — click to retry in settings"
-      : connecting
-        ? "Connecting to Connected Dice in Owlbear Rodeo…"
-        : gmOnly
-          ? "Connected Dice: rolls are private (GM only) in Owlbear — click to open Owlbear settings"
-          : "Connected Dice: rolls are shared with players in Owlbear — click to open Owlbear settings";
-  const tone = rolling ? " rolling" : unavailable ? " unavailable" : gmOnly ? " private" : "";
+
+  const { label, title, press } = {
+    public: {
+      label: "Public",
+      title: "Players see your rolls in Owlbear. Press to roll privately.",
+      press: () => switchRollPrivacy(true),
+    },
+    private: {
+      label: "Private",
+      title: "Only you see your rolls in Owlbear. Press to show them to players.",
+      press: () => switchRollPrivacy(false),
+    },
+    rolling: {
+      label: "Rolling…",
+      title: "Waiting for the dice in Owlbear. Press to cancel the roll.",
+      press: cancelSharedRoll,
+    },
+    offline: {
+      label: "Retry",
+      title: "Connected Dice did not answer in Owlbear. Press to try again.",
+      press: retryConnectedDice,
+    },
+    connecting: {
+      label: "Finding…",
+      title: "Looking for Connected Dice in Owlbear.",
+      press: null,
+    },
+  }[mode];
   return (
     <button
       type="button"
-      class={`owlbear-dice-pill${tone}`}
-      aria-busy={rolling || connecting}
-      aria-label={title}
+      class={`owlbear-dice-pill ${mode}`}
+      aria-busy={mode === "rolling" || mode === "connecting"}
+      aria-disabled={!press}
+      aria-label={`${label}. ${title}`}
       title={title}
-      onClick={(event) => openSettingsPanel(event.currentTarget)}
+      onClick={() => {
+        if (press && Date.now() - shown.current.at >= PRESS_GUARD_MS) void press();
+      }}
     >
       <DiceIcon />
-      {gmOnly && !unavailable ? <EyeOffIcon class="owlbear-dice-badge" /> : null}
-      <span class="owlbear-dice-label">{label}</span>
+      <span class="owlbear-dice-label">
+        <span>{label}</span>
+      </span>
     </button>
   );
+}
+
+async function switchRollPrivacy(gmOnly: boolean): Promise<void> {
+  if (await setConnectedDiceGmOnly(gmOnly))
+    toast(gmOnly ? "Only you see your rolls now" : "Players see your rolls now");
 }
 
 /** Active connections put the encounter's send action directly in the toolbar. */

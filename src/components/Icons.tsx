@@ -253,12 +253,12 @@ export const AlertIcon = (p: IconProps) => (
   </Glyph>
 );
 
-/** Connected Dice: a d10 silhouette matching the 24px stroke family. */
+/** A d10 face on: the kite of its front face, and the edge below it to the far point. */
 export const DiceIcon = (p: IconProps) => (
   <Glyph {...p}>
-    <path d="M12 2 20 9.5 17 19.5 12 22 7 19.5 4 9.5Z" />
-    <path d="M12 2 8.5 13 12 22 15.5 13Z" />
-    <path d="M4 9.5 8.5 13M20 9.5 15.5 13" />
+    <path d="M12 2 22 10.5v3L12 22 2 13.5v-3Z" />
+    <path d="M12 2 6.5 13 12 16.5 17.5 13Z" />
+    <path d="m2 13.5 4.5-.5M22 13.5l-4.5-.5M12 16.5V22" />
   </Glyph>
 );
 
