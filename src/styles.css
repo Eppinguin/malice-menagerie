@@ -9096,6 +9096,12 @@ body.dragging-encounter-entry .monster-library::before {
   justify-content: space-between;
   gap: 16px;
 }
+@media (max-width: 400px) {
+  .settings-page-choice .lens-switch button {
+    gap: 5px;
+    padding-inline: 9px;
+  }
+}
 .settings-section {
   margin-top: 16px;
   padding-top: 16px;

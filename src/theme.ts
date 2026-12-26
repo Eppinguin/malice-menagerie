@@ -3,19 +3,29 @@ import { signal } from "@preact/signals";
 /** Day page (printed book) or night page (dark stock for dim rooms). */
 export type PageTheme = "day" | "night";
 
+/** What was picked in Settings. "system" keeps following the device, also while Malice is open. */
+export type PageChoice = PageTheme | "system";
+
 const KEY = "malice-menagerie:page";
 
-function initialTheme(): PageTheme {
+function savedChoice(): PageChoice {
   try {
     const saved = localStorage.getItem(KEY);
     if (saved === "day" || saved === "night") return saved;
   } catch {
-    /* storage unavailable: fall through to the system preference */
+    /* storage unavailable: follow the system */
   }
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "night" : "day";
+  return "system";
 }
 
-export const pageTheme = signal<PageTheme>(initialTheme());
+export const pageChoice = signal<PageChoice>(savedChoice());
+
+const systemDark = window.matchMedia?.("(prefers-color-scheme: dark)");
+
+function resolved(): PageTheme {
+  if (pageChoice.value !== "system") return pageChoice.value;
+  return systemDark?.matches ? "night" : "day";
+}
 
 function apply(theme: PageTheme): void {
   document.documentElement.dataset.theme = theme;
@@ -27,11 +37,12 @@ function apply(theme: PageTheme): void {
   });
 }
 
-apply(pageTheme.value);
+apply(resolved());
+systemDark?.addEventListener("change", () => apply(resolved()));
 
-export function setPageTheme(next: PageTheme): void {
-  pageTheme.value = next;
-  apply(next);
+export function setPageChoice(next: PageChoice): void {
+  pageChoice.value = next;
+  apply(resolved());
   try {
     localStorage.setItem(KEY, next);
   } catch {

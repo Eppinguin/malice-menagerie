@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import { pageTheme, setPageTheme, type PageTheme } from "../../theme.ts";
+import { pageChoice, setPageChoice, type PageChoice } from "../../theme.ts";
 import {
   defeatedMappings,
   orphanedMappings,
@@ -19,6 +19,7 @@ import {
   ImportIcon,
   MoonIcon,
   SunIcon,
+  SystemPageIcon,
 } from "../Icons.tsx";
 import { OwlbearSettings } from "./OwlbearSettings.tsx";
 import { closeSettingsPanel } from "./panelFocus.ts";
@@ -50,12 +51,12 @@ async function exportPack(mode: "homebrew" | "all"): Promise<void> {
 }
 
 function ThemeSwitch() {
-  const option = (theme: PageTheme, label: string, icon: ComponentChildren) => (
+  const option = (choice: PageChoice, label: string, icon: ComponentChildren) => (
     <button
       type="button"
-      class={pageTheme.value === theme ? "active" : undefined}
-      aria-pressed={pageTheme.value === theme}
-      onClick={() => setPageTheme(theme)}
+      class={pageChoice.value === choice ? "active" : undefined}
+      aria-pressed={pageChoice.value === choice}
+      onClick={() => setPageChoice(choice)}
     >
       {icon}
       <span>{label}</span>
@@ -67,6 +68,7 @@ function ThemeSwitch() {
       <div class="lens-switch" role="group" aria-labelledby="settings-page-label">
         {option("day", "Day", <SunIcon />)}
         {option("night", "Night", <MoonIcon />)}
+        {option("system", "System", <SystemPageIcon />)}
       </div>
     </div>
   );

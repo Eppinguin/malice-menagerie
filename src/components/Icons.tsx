@@ -208,6 +208,14 @@ export const SunIcon = (p: IconProps) => (
   </Glyph>
 );
 
+/** The device decides between day and night: its screen. */
+export const SystemPageIcon = (p: IconProps) => (
+  <Glyph {...p}>
+    <rect x="3" y="4" width="18" height="12" rx="1.5" />
+    <path d="M12 16v4M8 20h8" />
+  </Glyph>
+);
+
 /** A captain's rank: two stacked chevrons. */
 export const CaptainIcon = (p: IconProps) => (
   <Glyph {...p}>
