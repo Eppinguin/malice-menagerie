@@ -9,16 +9,17 @@ import { richText, signed } from "../../lib/text.ts";
 import {
   activeEncounter,
   activeView,
+  activeParty,
   addCondition,
   hasActed,
   heroName,
   heroRoster,
   listPick,
   markGroupTurn,
+  openPartyNames,
   openConditionPickerFor,
   removeCondition,
   removeInstance,
-  renameHero,
   renameInstance,
   setInstanceGroup,
   setLaneLevel,
@@ -30,7 +31,7 @@ import {
   turnTally,
 } from "../../store.ts";
 import type { CombatInstance, Group, Hero, Monster } from "../../types.ts";
-import { CloseIcon, PlusIcon } from "../Icons.tsx";
+import { CloseIcon } from "../Icons.tsx";
 import {
   HeroShowToken,
   HeroTokenNote,
@@ -461,6 +462,7 @@ function HeroCell({ hero, seat }: { hero: Hero; seat: number }) {
   return (
     <li class={`list-hero ${hero.acted ? "acted" : ""}`} data-flow={pickerId}>
       <button
+        id={`hero-turn-${seat}`}
         class="acted-toggle"
         aria-pressed={hero.acted}
         aria-label={`${name} turn`}
@@ -469,20 +471,17 @@ function HeroCell({ hero, seat }: { hero: Hero; seat: number }) {
       >
         {hero.acted ? <PenTick seed={pickerId} /> : null}
       </button>
-      <input
-        class="instance-name"
-        value={hero.name}
-        placeholder={`Hero ${seat + 1}`}
-        aria-label={`Hero ${seat + 1} name`}
-        maxLength={40}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
-        }}
-        onChange={(event) => renameHero(seat, event.currentTarget.value)}
-      />
+      {/* The box's reach, grown to the name. */}
+      <label
+        class={`list-hero-name ${hero.name ? "" : "unnamed"}`}
+        for={`hero-turn-${seat}`}
+        title={name}
+      >
+        {name}
+      </label>
       <ConditionAdd instanceId={pickerId} name={name} />
       <HeroShowToken seat={seat} name={name} />
-      <HeroTokenNote name={hero.name} />
+      <HeroTokenNote name={hero.name} seat={seat} />
       {hero.conditions.length ? (
         <div class="list-hero-conditions">
           <ConditionChips
@@ -528,40 +527,34 @@ function HeroesToggle({ root }: { root: { current: HTMLElement | null } }) {
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         const find = (selector: string) => root.current?.querySelector<HTMLElement>(selector);
-        const names = [
-          ...(root.current?.querySelectorAll<HTMLInputElement>(".list-hero input") ?? []),
-        ];
         find(".list-hero")?.scrollIntoView({ block: "nearest" });
-        // Nobody named yet: that's the next thing to do. A touch keyboard
-        // would cover the list, so there it waits for a tap.
-        if (
-          names.length &&
-          names.every((input) => !input.value) &&
-          matchMedia("(hover: hover)").matches
-        )
-          names[0]?.focus({ preventScroll: true });
-        else if (document.activeElement === document.body)
-          find(".list-heroes-toggle")?.focus({ preventScroll: true });
+        if (document.activeElement === document.body)
+          find(".list-heroes-toggle.hide, .list-heroes-toggle")?.focus({ preventScroll: true });
       }),
     );
   };
   return tracking ? (
-    <button
-      class="list-heroes-toggle hide"
-      title={`Names, turns and conditions are kept.${synced ? " Turns stop syncing with Rings Initiative while hidden." : ""}`}
-      onClick={toggle}
-    >
-      Hide heroes
-    </button>
+    <>
+      {activeParty() ? null : (
+        <button class="list-heroes-toggle" onClick={() => openPartyNames()}>
+          {state.value.parties.length ? "Choose a party" : "Add names"}
+        </button>
+      )}
+      <button
+        class="list-heroes-toggle hide"
+        title={`Names, turns and conditions are kept.${synced ? " Turns stop syncing with Rings Initiative." : ""}`}
+        onClick={toggle}
+      >
+        Stop tracking
+      </button>
+    </>
   ) : (
     <button
       class="list-heroes-toggle"
-      aria-label="Track heroes"
       title={`Track the heroes' turns and conditions here${synced ? ", in step with Rings Initiative" : ""}`}
       onClick={toggle}
     >
-      <PlusIcon />
-      Heroes
+      Track heroes
     </button>
   );
 }

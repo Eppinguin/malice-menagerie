@@ -10,10 +10,30 @@ export interface Party {
 /** One hero in the Run list: a name, a turn and conditions. Players keep
     their own Stamina. */
 export interface Hero {
+  /** The party member this is, when the encounter uses a saved party. */
+  id?: string;
   /** "" until the Director names them; shown as "Hero 1", "Hero 2", … */
   name: string;
   acted: boolean;
   conditions: string[];
+}
+
+/** Someone in a saved party. Whether they are here is the encounter's to say. */
+export interface PartyMember {
+  id: string;
+  name: string;
+}
+
+/** A group the Director plays with, kept for the next encounter. Optional:
+    an encounter without one just has a number of heroes. */
+export interface SavedParty {
+  id: string;
+  /** "" until named; then its heroes' names stand in for it. */
+  name: string;
+  members: PartyMember[];
+  /** As last set in one of its encounters, for when it is picked again. */
+  level: number;
+  victories: number;
 }
 
 export interface Group {
@@ -100,7 +120,6 @@ export interface UIState {
   runLayout: RunLayout;
   /** The Run list shows the heroes under the groups. */
   listHeroes: boolean;
-  maliceLibraryOpen: boolean;
   sort: SortKey;
   filtersOpen: boolean;
   sidebarCollapsed: boolean;
@@ -210,8 +229,14 @@ export interface Encounter {
   view: EncounterView;
   party: Party;
   /** Heroes by seat. `party.heroes` is the count: a missing seat reads as an
-      unnamed hero, and seats past the count are kept but not shown. */
+      unnamed hero, and seats past the count are kept but not shown. With a
+      saved party both follow it, and those seats are the heroes away. */
   heroes?: Hero[];
+  partyId?: string;
+  /** Members of the saved party who miss this encounter. */
+  away?: string[];
+  /** When its fight was last under way, to offer the same heroes to the next. */
+  playedAt?: number;
   groups: Group[];
   activePrepGroupId: string;
   items: EncounterItem[];
@@ -220,6 +245,7 @@ export interface Encounter {
 
 export interface AppState {
   encounters: Encounter[];
+  parties: SavedParty[];
   activeEncounterId: string;
   negotiations: Negotiation[];
   activeNegotiationId: string;
@@ -487,6 +513,8 @@ export interface MaliceGroup {
   id: string;
   label: string;
   subtitle: string;
+  /** Another family's features, open to a family in this encounter. */
+  borrowed?: boolean;
   features: MaliceFeature[];
 }
 

@@ -248,7 +248,6 @@ a {
 .lane-core-stats b,
 .lane-characteristics b,
 .malice-cost,
-.malice-library-cost,
 .qty-control input,
 .group-actions b,
 .combat-group-button span {
@@ -4003,6 +4002,36 @@ body.dragging-encounter-entry .monster-library.drop-remove-active {
   font-size: 14px;
   color: var(--ink-3);
 }
+/* The + Add drawer can leave the strip narrower than a phone's in a wide
+   window, so the title and count go by the strip's own width: the count goes to
+   screen readers, then the title gives way before "Change" does. */
+.run-strip:has(> .malice-dock-header) {
+  container: run-strip / inline-size;
+}
+.malice-dock-header > .compact-button {
+  flex: none;
+}
+@container run-strip (max-width: 350px) {
+  .malice-dock-header {
+    gap: 8px;
+  }
+  .malice-dock-toggle {
+    gap: 6px;
+  }
+  .malice-dock-toggle strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 16px;
+  }
+  .malice-dock-count {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 /* On a phone the strip keeps Malice + Undo/Redo/+ Add on one row: the title
    steps down and the closed count goes to screen readers so the tools never
    wrap into an orphan line. Active effects and group filters drop cleanly
@@ -4067,9 +4096,6 @@ body.dragging-encounter-entry .monster-library.drop-remove-active {
   color: var(--ink-3);
 }
 
-.malice-selection-shell {
-  min-width: 0;
-}
 /* Entries flow down independent columns, like a printed index, so a long
    feature never leaves a hole beside a short one. */
 .malice-selected-grid {
@@ -4124,8 +4150,7 @@ body.dragging-encounter-entry .monster-library.drop-remove-active {
 }
 /* The statblock's fold caret: it trails the name, points right while the
    entry is shut and turns down when it opens. */
-.malice-toggle-mark,
-.malice-library-mark {
+.malice-toggle-mark {
   display: inline-block;
   flex: none;
   vertical-align: -1px;
@@ -4137,8 +4162,7 @@ body.dragging-encounter-entry .monster-library.drop-remove-active {
     color 0.12s ease,
     transform 0.18s var(--ease-out);
 }
-.malice-toggle[aria-expanded="false"] .malice-toggle-mark,
-.malice-library-toggle[aria-expanded="false"] .malice-library-mark {
+.malice-toggle[aria-expanded="false"] .malice-toggle-mark {
   transform: rotate(-90deg);
 }
 .malice-toggle:hover .malice-toggle-mark,
@@ -4146,8 +4170,7 @@ body.dragging-encounter-entry .monster-library.drop-remove-active {
   color: var(--ink);
 }
 /* A Malice cost is printed as a crimson plate. */
-.malice-cost,
-.malice-library-cost {
+.malice-cost {
   min-width: 28px;
   padding: 4px 6px 3px;
   border-radius: var(--radius);
@@ -4262,145 +4285,162 @@ button.malice-cost:focus-visible:not(.short) {
   border-top: 1px solid var(--rule);
 }
 
-.malice-library-shell {
+/* Choosing the encounter's Malice: one checklist, every option in view. Each
+   group keeps its own column so an unfolded rule never moves another group. */
+.malice-picker {
   min-width: 0;
+  display: grid;
+  gap: 12px;
 }
-.malice-library-toggle {
-  width: 100%;
+/* Choosing happens once, so the list may take the page for that moment. */
+.malice-dock-body:has(> .malice-picker) {
+  max-height: 74vh;
+}
+.malice-picker-tools {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.malice-picker-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  align-items: start;
+  gap: 18px 32px;
+}
+.malice-picker-groups > section {
+  min-width: 0;
+  max-width: 460px;
+}
+.malice-picker h4 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--ink);
+  font-family: var(--font-head);
+  font-size: 15px;
+  font-weight: 700;
+}
+.malice-picker h4 small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.malice-picker ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.malice-pick {
+  border-bottom: 1px solid var(--rule);
+}
+.malice-pick-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+}
+.malice-pick-toggle {
+  min-width: 0;
+  min-height: 36px;
+  display: grid;
+  grid-template-columns: 18px 26px minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 0;
+  gap: 8px;
+  padding: 5px 0 5px 2px;
   border: 0;
-  border-top: 1px solid var(--rule);
   background: transparent;
+  color: var(--ink);
   text-align: left;
   cursor: pointer;
 }
-.malice-library-toggle > div {
-  min-width: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-.malice-library-toggle strong {
-  font-family: var(--font-head);
-  font-size: 15px;
-  font-weight: 700;
-}
-.malice-library-toggle span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-prose);
-  font-style: italic;
-  font-size: 13.5px;
-  color: var(--ink-3);
-}
-.malice-library-toggle:hover strong,
-.malice-library-toggle:hover .malice-library-mark {
-  color: var(--malice-ink);
-}
-.malice-library-body {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-  gap: 10px 24px;
-  max-height: 40vh;
-  overflow-y: auto;
-  padding-top: 4px;
-}
-.malice-library-group > header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--ink);
-}
-.malice-library-group > header strong {
-  font-family: var(--font-head);
-  font-size: 15px;
-  font-weight: 700;
-}
-.malice-library-group > header span {
-  font-family: var(--font-head);
-  font-weight: 600;
-  color: var(--ink-3);
-}
-/* Not yet in play, so the price is only printed: crimson numerals, no plate.
-   The filled plate is kept for prices that can be paid. */
-.malice-library-item > .malice-library-cost {
-  padding: 0;
-  background: transparent;
-  color: var(--malice-ink);
-  font-size: 17px;
-}
-.malice-library-item {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto 30px;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--rule);
-}
-.malice-library-copy {
-  min-width: 0;
-  display: grid;
-  gap: 2px;
-}
-.malice-library-copy strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-head);
-  font-size: 15px;
-  font-weight: 700;
-}
-.malice-library-copy span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-prose);
-  font-size: 13px;
-  color: var(--ink-3);
-}
-.malice-add {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px 9px 4px;
-  border: 1px solid var(--pen);
+.malice-pick-box {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--ink-2);
   border-radius: var(--radius);
-  background: transparent;
+  background: var(--field);
   color: var(--pen);
-  font-family: var(--font-tab);
-  font-size: 10px;
+}
+.malice-pick-toggle:hover .malice-pick-box {
+  border-color: var(--pen);
+}
+.malice-pick-cost {
+  text-align: right;
+  font-family: var(--font-head);
+  font-size: 15px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  cursor: pointer;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--malice-ink);
 }
-.malice-add .icon {
-  width: 12px;
-  height: 12px;
+.malice-pick-name {
+  font-family: var(--font-head);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.25;
 }
-.malice-add:hover {
-  background: var(--pen);
-  color: var(--field);
+.malice-pick.picked .malice-pick-name {
+  font-weight: 700;
 }
-.malice-library-item > a {
+.malice-pick-read {
   display: grid;
   place-items: center;
-  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--ink-3);
+  cursor: pointer;
 }
-.malice-library-item > a .icon {
+.malice-pick-read .icon {
+  width: 13px;
+  height: 13px;
+  transform: rotate(-90deg);
+  transition: transform 0.18s var(--ease-out);
+}
+.malice-pick-read[aria-expanded="true"] .icon {
+  transform: none;
+}
+.malice-pick-toggle:hover,
+.malice-pick-read:hover {
+  background: var(--tint);
+}
+.malice-pick-read:hover {
+  color: var(--ink);
+}
+.malice-pick-toggle:focus-visible,
+.malice-pick-read:focus-visible {
+  outline: 2px solid var(--pen);
+  outline-offset: -2px;
+}
+.malice-pick-rules {
+  padding: 2px 0 10px 28px;
+}
+.malice-pick-rules .malice-copy {
+  padding-bottom: 6px;
+}
+.malice-pick-links {
+  display: flex;
+  gap: 14px;
+}
+.malice-pick-links .text-button {
+  gap: 5px;
+}
+.malice-pick-links .icon {
   width: 13px;
   height: 13px;
 }
-.malice-library-item > a:hover {
-  color: var(--ink);
+@media (pointer: coarse) {
+  .malice-pick-toggle {
+    min-height: 44px;
+  }
+  .malice-pick-line {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .malice-pick-read .icon {
+    transition: none;
+  }
 }
 
 .active-effects {
@@ -6716,6 +6756,19 @@ body.preview-open {
 .toast-action:hover {
   opacity: 0.82;
 }
+.toast-action[aria-disabled="true"] {
+  border-style: dashed;
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+/* On the dark band the pen's blue would sink; the ring takes the text's ink. */
+.toast-action:focus-visible {
+  outline-color: currentColor;
+}
+/* The message takes the slack, so buttons keep their place as it changes. */
+.toast:has(.toast-action) > span {
+  flex: 1 1 auto;
+}
 
 /* The colophon: the book's last page. A rule notched at its centre closes
    the content, and the credits sit beneath it as a short centred column,
@@ -6986,7 +7039,6 @@ h1 {
 .balance-card p,
 .encounter-name small,
 .malice-dock-toggle span,
-.malice-library-toggle span,
 .lane-keywords {
   font-style: normal;
 }
@@ -7319,7 +7371,6 @@ button.secondary,
 .prep-new-group-drop,
 .prep-drag-ghost span,
 body.dragging-encounter-entry .monster-library::before,
-.malice-add,
 .roll-line button,
 .malice-roll-line button {
   font-family: var(--font-serif);
@@ -7373,8 +7424,7 @@ button.secondary {
 body.dragging-encounter-entry .monster-library::before {
   font-size: 14px;
 }
-.prep-drag-ghost span,
-.malice-add {
+.prep-drag-ghost span {
   font-size: 13px;
 }
 .roll-line button,
@@ -7422,6 +7472,44 @@ body.dragging-encounter-entry .monster-library::before {
   border-left-color: var(--malice);
   font-size: 13.5px;
   font-weight: 600;
+}
+/* The + Add drawer can leave the running head narrower than a phone's in a
+   wide window, so its controls go by the head's own width: the pool takes a
+   line, then the round. */
+.topbar {
+  container: run-head / inline-size;
+}
+.top-actions,
+.combat-controls {
+  max-width: 100%;
+}
+.combat-controls {
+  flex-wrap: wrap;
+}
+@container run-head (max-width: 540px) {
+  .top-actions:has(.combat-controls),
+  .combat-controls {
+    width: 100%;
+  }
+  .combat-controls {
+    gap: 8px;
+  }
+  .combat-controls > .malice-counter {
+    flex: 1 1 100%;
+    grid-template-columns: auto 32px minmax(40px, 1fr) 32px auto;
+  }
+  .round-progress {
+    flex: 1 1 auto;
+  }
+  .round-progress .primary {
+    flex: 1 1 auto;
+  }
+}
+/* The heroes panel still says what the next round adds. */
+@container run-head (max-width: 310px) {
+  .malice-next {
+    display: none;
+  }
 }
 
 /* ==========================================================================
@@ -7486,12 +7574,6 @@ body.dragging-encounter-entry .monster-library::before {
   }
   .monster-library {
     max-height: 620px;
-  }
-  .malice-library-body {
-    grid-template-columns: 1fr;
-  }
-  .malice-library-copy span {
-    display: none;
   }
   .talk-sheet {
     max-width: none;
@@ -7752,9 +7834,6 @@ body.dragging-encounter-entry .monster-library::before {
   .facet-ranges {
     grid-template-columns: 1fr;
   }
-  .malice-library-item {
-    grid-template-columns: 40px minmax(0, 1fr) auto 28px;
-  }
   .colophon {
     margin: 28px 14px 0;
     padding-bottom: 28px;
@@ -7826,7 +7905,8 @@ body.dragging-encounter-entry .monster-library::before {
   .combat-view.active {
     min-height: 0;
   }
-  .malice-dock-body {
+  .malice-dock-body,
+  .malice-dock-body:has(> .malice-picker) {
     max-height: none;
     overflow: visible;
   }
@@ -8138,6 +8218,19 @@ body.dragging-encounter-entry .monster-library::before {
     max-width: none;
     justify-content: space-between;
     text-align: left;
+  }
+  /* Two buttons leave the message no room beside them: it takes its own line. */
+  .toast:has(.toast-action + .toast-action) {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .toast:has(.toast-action + .toast-action) > span {
+    flex-basis: 100%;
+  }
+  .toast-action + .toast-action,
+  .toast-action:has(+ .toast-action) {
+    flex: 1 1 0;
+    justify-content: center;
   }
   .toast:not(:has(.toast-action)) {
     justify-content: center;
@@ -10193,7 +10286,7 @@ body.dragging-encounter-entry .monster-library::before {
     height: 34px;
   }
   .toast-action {
-    min-height: 36px;
+    min-height: 40px;
     padding: 6px 12px;
     font-size: 11.5px;
   }
@@ -10468,33 +10561,6 @@ body.dragging-encounter-entry .monster-library::before {
   margin-top: 8px;
   padding-top: 10px;
   border-top: 2px solid var(--malice);
-  max-height: min(44vh, 380px);
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-}
-.prep-malice-body .malice-library-body {
-  grid-template-columns: 1fr;
-  max-height: none;
-  overflow: visible;
-}
-.prep-malice-body .malice-library-item {
-  grid-template-columns: 32px minmax(0, 1fr) auto 28px;
-  gap: 6px;
-}
-.prep-malice-body .malice-library-copy span {
-  display: none;
-}
-.malice-selected-stack {
-  columns: auto;
-  display: grid;
-  gap: 4px;
-}
-.malice-selected-stack .malice-card-head {
-  column-gap: 8px;
-  min-height: 38px;
-}
-.malice-selected-stack .malice-toggle strong {
-  font-size: 15px;
 }
 /* Non-payable Malice cost in Prep and PreviewDrawer: crimson ink & outline,
    never filled solid crimson (reserved for hover / live payment). */
@@ -10738,10 +10804,6 @@ body.dragging-encounter-entry .monster-library::before {
 }
 
 @media (max-width: 620px) {
-  .prep-malice-body {
-    max-height: none;
-    overflow: visible;
-  }
   .qa-party-fields input {
     min-height: 40px;
     font-size: 16px;
@@ -10849,16 +10911,6 @@ body.studio-open {
   margin-top: 3px;
   font-size: 12.5px;
   color: var(--ink-3);
-}
-
-.malice-library-head-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.malice-library-head-bar .malice-library-toggle {
-  flex: 1 1 auto;
 }
 
 .malice-new-custom {
@@ -11038,4 +11090,563 @@ body.studio-open {
 }
 .qa-count[hidden] + .qa-summary-tools {
   margin-left: auto;
+}
+
+/* ==========================================================================
+   The party: a number, or the names of who's here
+   ========================================================================== */
+.party-roster {
+  align-self: center;
+  min-width: 0;
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+.party-roster > .text-button {
+  padding-left: 0;
+}
+.party-strip.with-names {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.with-names .party-roster {
+  grid-column: 1 / -1;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+.party-menu-wrap {
+  position: relative;
+  flex: none;
+}
+.party-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(340px, calc(100vw - 40px));
+  min-height: 38px;
+  margin-left: -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.party-title > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.party-title .icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.party-title:hover,
+.party-title[aria-expanded="true"] {
+  background: var(--tint);
+}
+
+.party-names {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.party-name,
+.party-name-add,
+.party-name-input {
+  min-height: 38px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+.party-name {
+  max-width: 100%;
+  padding: 5px 12px;
+  color: var(--pen);
+  font-family: var(--font-head);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+.party-name > span {
+  position: relative;
+  display: block;
+}
+.party-name-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.party-name:hover,
+.party-name-add:hover {
+  border-color: var(--pen);
+  background: var(--pen-wash);
+}
+.party-name.away {
+  border-color: var(--rule);
+  background: transparent;
+  color: var(--ink-3);
+}
+.party-name.away:hover {
+  border-color: var(--rule-strong);
+}
+.party-name .pen-strike {
+  --pen-w: 1.6px;
+}
+.party-name-add {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.party-name-add .icon {
+  width: 14px;
+  height: 14px;
+}
+.party-names .party-name-input {
+  width: 140px;
+  padding: 5px 11px;
+  color: var(--pen);
+  font-size: 16px;
+  font-weight: 600;
+}
+.party-here {
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.party-here:empty {
+  display: none;
+}
+
+.party-menu,
+.heroes-here-pop {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: -6px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  box-shadow: var(--shadow-lift);
+  transform-origin: top left;
+  animation: menu-in 0.16s var(--ease-out);
+}
+.party-menu {
+  display: grid;
+  width: max-content;
+  min-width: 230px;
+  max-width: min(360px, calc(100vw - 28px));
+  padding: 4px;
+}
+.party-menu-list {
+  display: grid;
+  max-height: 264px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--rule-strong);
+  overflow-y: auto;
+}
+.party-menu button {
+  min-height: 38px;
+  padding: 8px 10px 8px 32px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-head);
+  font-size: 14.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.party-menu button:hover,
+.party-menu button:focus-visible {
+  background: var(--pen-wash);
+}
+.party-menu button:focus-visible {
+  outline-offset: -2px;
+}
+.party-menu-list button {
+  position: relative;
+  display: grid;
+  gap: 3px;
+}
+.party-menu-list strong {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.party-menu-list span {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 400;
+}
+.party-menu-list .icon {
+  position: absolute;
+  top: 10px;
+  left: 9px;
+  width: 15px;
+  height: 15px;
+  color: var(--pen);
+  visibility: hidden;
+}
+.party-menu-list [aria-checked="true"] .icon {
+  visibility: visible;
+}
+
+.party-editor {
+  width: 100%;
+  display: grid;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+form.party-editor input {
+  width: 100%;
+  color: var(--pen);
+  font-family: var(--font-head);
+  min-height: 38px;
+  font-size: 16px;
+  font-weight: 600;
+}
+form.party-editor input.party-editor-title {
+  max-width: 420px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.party-editor-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.party-editor-rows li {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+form.party-editor .party-editor-rows input {
+  padding-right: 38px;
+}
+.party-editor-rows li:not(.party-editor-add) button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.party-editor-rows li button:hover {
+  color: var(--ink);
+}
+.party-editor-rows li button:disabled {
+  visibility: hidden;
+}
+.party-editor-rows li button .icon {
+  width: 12px;
+  height: 12px;
+}
+.party-editor-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.qa-party-fields.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.qa-party-fields.three label {
+  align-content: end;
+}
+
+/* Run: the count on the running head. The encounter's name gives way to it,
+   never the round. */
+.topbar-title:has(.heroes-here) .topbar-heading {
+  flex: none;
+}
+.heroes-here {
+  position: relative;
+  flex: none;
+}
+.heroes-here-button {
+  position: relative;
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 1px dashed var(--pen-line);
+  background: transparent;
+  color: var(--pen);
+  font-family: var(--font-head);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.heroes-here-button::after {
+  content: "";
+  position: absolute;
+  inset: -11px -8px;
+}
+.heroes-here-button:hover,
+.heroes-here-button[aria-expanded="true"] {
+  border-bottom: 1px solid var(--pen);
+}
+.heroes-here-pop {
+  top: calc(100% + 10px);
+  display: grid;
+  gap: 10px;
+  width: min(460px, calc(100vw - 28px));
+  padding: 12px 14px 14px;
+}
+.heroes-here-pop .party-roster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  width: 100%;
+}
+.heroes-here-pop .party-copy {
+  font-size: 18px;
+}
+.heroes-here-pop .party-names {
+  flex: 1 1 100%;
+}
+.heroes-here-pop .party-editor {
+  margin: 0;
+}
+/* A big party on a small screen scrolls inside, with Done in reach. Not while
+   the menu is open: it hangs out over the edge. */
+.heroes-here-pop:not(:has(.party-menu)) {
+  max-height: calc(100dvh - var(--chrome-h, 60px) - 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.heroes-here-pop .party-editor-actions {
+  position: sticky;
+  bottom: -14px;
+  z-index: 1;
+  margin-bottom: -14px;
+  padding: 8px 0 14px;
+  background: var(--sheet);
+}
+.heroes-here-pop .party-editor-rows {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Beside the + Add drawer the panel hangs from the head, not the count, so it
+   never slides under the drawer. */
+@container run-head (max-width: 760px) {
+  .heroes-here {
+    position: static;
+  }
+  .heroes-here-pop {
+    left: 0;
+    width: min(460px, 100%);
+  }
+}
+
+/* Other heroes than the last fight: said once, on a line of its own. */
+.lineup-note {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  margin-bottom: 10px;
+  color: var(--ink-2);
+  font-size: 14.5px;
+}
+.lineup-note > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: -4px; /* the link's own padding */
+}
+.lineup-note .text-button {
+  min-height: 32px;
+  color: var(--pen);
+  font-size: 14.5px;
+  text-decoration-color: var(--pen-line);
+}
+.lineup-note-close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.lineup-note-close:hover {
+  color: var(--ink);
+}
+.lineup-note-close .icon {
+  width: 12px;
+  height: 12px;
+}
+.heroes-here-pop p {
+  margin: 0;
+  color: var(--malice-ink);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.heroes-here-count {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.heroes-here-count button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: var(--ink);
+  cursor: pointer;
+}
+.heroes-here-count button:hover:not(:disabled) {
+  border-color: var(--pen);
+  background: var(--pen-wash);
+  color: var(--pen);
+}
+.heroes-here-count button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.heroes-here-count button .icon {
+  width: 14px;
+  height: 14px;
+}
+.heroes-here-count strong {
+  min-width: 48px;
+  color: var(--pen);
+  font-size: 28px;
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.heroes-here-count span {
+  margin-left: 8px;
+}
+
+@media (hover: none) {
+  .lineup-note .text-button {
+    min-height: 44px;
+  }
+  .lineup-note-close {
+    width: 44px;
+    height: 44px;
+  }
+  .party-title,
+  .party-name,
+  .party-names .party-name-input,
+  .party-menu button,
+  form.party-editor input {
+    min-height: 44px;
+  }
+  .party-name-add {
+    width: 44px;
+    min-height: 44px;
+  }
+  .party-editor-rows li:not(.party-editor-add) button {
+    width: 44px;
+  }
+  form.party-editor .party-editor-rows input {
+    padding-right: 46px;
+  }
+  .party-roster .text-button,
+  .party-editor-actions button {
+    min-height: 44px;
+  }
+  .party-editor-actions button {
+    padding-inline: 18px;
+  }
+}
+@media (max-width: 1280px) {
+  .party-roster {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+  }
+}
+@media (min-width: 901px) {
+  .party-strip.with-names .party-metric {
+    padding-left: 14px;
+    border-left: 1px solid var(--rule);
+  }
+}
+@media (max-width: 900px) {
+  .party-strip.with-names {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .party-strip.with-names .party-metric:nth-last-child(3) {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+@media (max-width: 620px) {
+  .party-strip.with-names label {
+    grid-column: span 1;
+    align-content: end;
+  }
+  .party-strip.with-names .party-metric {
+    grid-column: span 1;
+  }
+  .with-names .party-roster {
+    gap: 8px;
+  }
+  .party-editor-rows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* The encounter's name and the count share the line under the round. */
+  .topbar.topbar-encounter .topbar-title:has(.heroes-here) .topbar-heading {
+    width: 100%;
+  }
+  .topbar.topbar-encounter .topbar-title:has(.heroes-here) .topbar-legend {
+    flex: 0 1 auto;
+    width: auto;
+    max-width: calc(100% - 76px);
+  }
+  .heroes-here {
+    position: static;
+  }
+  .heroes-here-button {
+    font-size: 13px;
+  }
+  .heroes-here-pop {
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+  }
 }

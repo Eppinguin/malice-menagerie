@@ -1,10 +1,8 @@
 import { maliceLoadStatus } from "../../data.ts";
 import {
   activeEncounter,
-  autoPickMalice,
   canRedo,
   canUndo,
-  maliceSelectionReady,
   quickAddOpen,
   redoLabel,
   redoStep,
@@ -16,7 +14,7 @@ import {
   undoLabel,
   undoStep,
 } from "../../store.ts";
-import { MaliceDock } from "./MaliceDock.tsx";
+import { MaliceDock, MalicePicker } from "./MaliceDock.tsx";
 import { CombatBoard, GroupFilterBar } from "./CombatBoard.tsx";
 import { EncounterList, showFeature } from "./EncounterList.tsx";
 import { useMaliceStrip } from "./MaliceStrip.tsx";
@@ -30,7 +28,9 @@ import {
   RedoIcon,
   UndoIcon,
 } from "../Icons.tsx";
+import { LineupNote } from "../PartyRoster.tsx";
 import { PenRing, PenStrike } from "../Pen.tsx";
+import { useState } from "preact/hooks";
 
 function ActiveEffects() {
   return (
@@ -126,6 +126,7 @@ export function CombatView({ active }: { active: boolean }) {
   const layout = state.value.ui.runLayout;
   return (
     <section class={`view combat-view ${active ? "active" : ""}`}>
+      {active ? <LineupNote /> : null}
       {layout === "list" ? <ListRun /> : <BoardRun />}
     </section>
   );
@@ -156,6 +157,10 @@ function ListRun() {
 
 function BoardRun() {
   const maliceOpen = state.value.ui.maliceDockOpen;
+  // Choosing belongs to one encounter and ends when the panel is shut.
+  const [choosingFor, setChoosingFor] = useState<string | null>(null);
+  const encounterId = activeEncounter().id;
+  const choosing = choosingFor === encounterId;
   const selectedCount = activeEncounter().combat.selectedMaliceFeatureIds.length;
   return (
     <>
@@ -169,7 +174,10 @@ function BoardRun() {
             <button
               class="malice-dock-toggle"
               aria-expanded={maliceOpen}
-              onClick={toggleMaliceDock}
+              onClick={() => {
+                setChoosingFor(null);
+                toggleMaliceDock();
+              }}
             >
               <CaretIcon class="malice-dock-caret" />
               <span class="ds-glyph malice-skull" aria-hidden="true">
@@ -184,11 +192,11 @@ function BoardRun() {
               <button
                 type="button"
                 class="secondary compact-button"
-                disabled={!maliceSelectionReady.value}
-                title="Choose a balanced 3–4 feature set"
-                onClick={autoPickMalice}
+                aria-expanded={choosing}
+                title="Choose this encounter's Malice features"
+                onClick={() => setChoosingFor(choosing ? null : encounterId)}
               >
-                Auto pick 3–4
+                {choosing ? "Done" : selectedCount ? "Change" : "Choose"}
               </button>
             ) : null}
           </div>
@@ -197,9 +205,7 @@ function BoardRun() {
           <StripTools />
         </header>
         {maliceOpen ? (
-          <div class="malice-dock-body">
-            <MaliceDock />
-          </div>
+          <div class="malice-dock-body">{choosing ? <MalicePicker /> : <MaliceDock />}</div>
         ) : null}
       </div>
       <TriggerWatch />

@@ -5,7 +5,6 @@ import {
   activeEncounter,
   addGroup,
   allRelevantMaliceFeatures,
-  autoPickMalice,
   changeEncounterCount,
   encounterChecks,
   encounterTotals,
@@ -35,7 +34,7 @@ import { keyLevel } from "../../lib/levels.ts";
 import type { ComponentChildren } from "preact";
 import type { EncounterItem, Group } from "../../types.ts";
 import { CaretIcon, CloseIcon, GripIcon, MinusIcon, PlusIcon, ShareIcon } from "../Icons.tsx";
-import { MaliceDock } from "../combat/MaliceDock.tsx";
+import { MalicePicker } from "../combat/MaliceDock.tsx";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { PHONE, prefersReducedMotion } from "../../lib/phoneScroll.ts";
 
@@ -456,17 +455,6 @@ function PrepMaliceSection() {
           <strong>Encounter Malice</strong>
           <span class="prep-malice-count">{summary}</span>
         </button>
-        {open ? (
-          <button
-            type="button"
-            class="secondary compact-button"
-            disabled={!selectionReady}
-            title="Choose a balanced 3–4 feature set"
-            onClick={autoPickMalice}
-          >
-            Auto pick
-          </button>
-        ) : null}
       </div>
       {!open && selectedNames.length ? (
         <p class="prep-malice-preview" title={selectedNames.join(" · ")}>
@@ -475,7 +463,7 @@ function PrepMaliceSection() {
       ) : null}
       {open ? (
         <div class="prep-malice-body">
-          <MaliceDock mode="prep" />
+          <MalicePicker />
         </div>
       ) : null}
     </section>

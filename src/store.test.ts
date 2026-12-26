@@ -21,13 +21,13 @@ import {
   markGroupTurn,
   markTurn,
   mutateApp,
+  mutate,
   nextRound,
   previousRound,
   redoStep,
   relevantMaliceGroups,
   removeInstance,
   removeLane,
-  renameHero,
   resetCombat,
   rollCharacteristic,
   selectEncounter,
@@ -35,13 +35,16 @@ import {
   setView,
   setRunLayout,
   startCombat,
+  suggestedMaliceFeatureIds,
   state,
+  toastState,
   toggleHeroCondition,
   toggleHeroTurn,
   togglePartyLevelWindow,
   turnTally,
   undoStep,
   updateParty,
+  useMaliceFeature,
 } from "./store.ts";
 import type { CombatInstance, MaliceFeature, Monster } from "./types.ts";
 
@@ -539,7 +542,9 @@ it("clears hero turns each round, keeps their conditions, and restores turns on 
 
 it("keeps one hero per seat and brings their names, not their state, to the next encounter", () => {
   fightOf({});
-  renameHero(1, " Korrin ");
+  mutate((draft) => {
+    draft.heroes = ["", "Korrin"].map((name) => ({ name, acted: false, conditions: [] }));
+  });
   toggleHeroTurn(1);
   updateParty({ heroes: 1, level: 1, victories: 0, bonusMalice: 0 });
   expect(heroRoster(activeEncounter())).toHaveLength(1);
@@ -560,4 +565,124 @@ it("drops a group filter when switching to the list, which shows every group", (
   expect(state.value.ui.runLayout).toBe("list");
   expect(activeEncounter().combat.activeGroupFilter).toBeNull();
   setRunLayout("board");
+});
+
+it("lists goblin Malice for a bugbear, and auto pick keeps to the bugbear's own", () => {
+  const prevFeatures = maliceFeatures.value;
+  const prevStatus = maliceLoadStatus.value;
+  const feature = (id: string, name: string, family: string, cost: number): MaliceFeature => ({
+    id,
+    path: `malice/${family}.json`,
+    name,
+    cost,
+    costText: `${cost} Malice`,
+    icon: "",
+    effects: [{ effect: "Rules." }],
+    distance: "",
+    target: "",
+    keywords: [],
+    source: "",
+    tokens: [],
+    scope: family === "basic" ? "basic" : "family",
+    family,
+    familyLabel: family,
+    minLevel: 0,
+    blockName: "",
+  });
+  const monster = (family: string) =>
+    ({ path: family, familyPath: family, level: 2 }) as unknown as Monster;
+  const field = (...families: string[]) =>
+    mutateApp(() => {
+      const enc = activeEncounter();
+      enc.items = families.map((family) => ({
+        id: family,
+        sourcePath: family,
+        groupId: enc.groups[0]!.id,
+        count: 1,
+      }));
+    });
+  try {
+    vi.mocked(monsterAt).mockImplementation((path) => monster(path));
+    createEncounter();
+    field("bugbear");
+    maliceFeatures.value = [
+      feature("basic", "Brutal Effectiveness", "basic", 3),
+      feature("gate", "Goblin Malice Features", "bugbear", 3),
+      feature("ball", "Grab Iron Ball", "bugbear", 3),
+      feature("javelin", "Grab Javelin", "bugbear", 5),
+      feature("fear", "Show Them the Great Fear", "bugbear", 10),
+      feature("mode", "Goblin Mode", "goblin", 3),
+    ];
+    maliceLoadStatus.value = "ready";
+
+    const groups = relevantMaliceGroups();
+    expect(groups.map((group) => [group.id, group.features.map((f) => f.id)])).toEqual([
+      ["basic", ["basic"]],
+      ["bugbear", ["ball", "javelin", "fear"]],
+      ["goblin", ["mode"]],
+    ]);
+    expect(suggestedMaliceFeatureIds(groups)).toEqual(["ball", "javelin", "fear"]);
+
+    // With a goblin in the fight the group is its own, listed once.
+    field("bugbear", "goblin");
+    expect(relevantMaliceGroups().map((group) => [group.id, Boolean(group.borrowed)])).toEqual([
+      ["basic", false],
+      ["bugbear", false],
+      ["goblin", false],
+    ]);
+  } finally {
+    vi.mocked(monsterAt).mockReset();
+    maliceFeatures.value = prevFeatures;
+    maliceLoadStatus.value = prevStatus;
+  }
+});
+
+it("adds extra Malice to an open-ended payment, and one undo gives it all back", () => {
+  const prevFeatures = maliceFeatures.value;
+  const open = (id: string, costText: string, effect: string) =>
+    ({
+      id,
+      path: "x",
+      name: id,
+      cost: 5,
+      costText,
+      effects: [{ effect }],
+      scope: "basic",
+    }) as unknown as MaliceFeature;
+  try {
+    createEncounter();
+    clearHistory();
+    maliceFeatures.value = [
+      open("Strike", "5+ Malice", "Increases by 1 for each additional Malice spent."),
+      open("Tactics", "5+ Malice", "For each 2 additional [Malice](x) spent, one more."),
+      open("Fixed", "5 Malice", "Rules."),
+    ];
+    mutateApp(() => (activeEncounter().combat.malice = 7));
+    const pool = () => activeEncounter().combat.malice;
+
+    useMaliceFeature("Fixed");
+    expect(toastState.value.action).toBeNull();
+    undoStep();
+
+    useMaliceFeature("Strike");
+    toastState.value.action!.onClick();
+    toastState.value.action!.onClick();
+    expect(pool()).toBe(0);
+    expect(toastState.value.message).toBe("Strike · −7 Malice");
+    expect(toastState.value.action?.blocked?.()).toBe("Need 1 Malice");
+    undoStep();
+    expect(pool()).toBe(7);
+
+    useMaliceFeature("Tactics");
+    expect(toastState.value.action?.label).toBe("Spend 2 more");
+    // Marked something else meanwhile: undoing the extra leaves that mark.
+    toggleHeroTurn(0);
+    toastState.value.action!.onClick();
+    expect(pool()).toBe(0);
+    undoStep();
+    expect(pool()).toBe(2);
+    expect(heroRoster(activeEncounter())[0]!.acted).toBe(true);
+  } finally {
+    maliceFeatures.value = prevFeatures;
+  }
 });

@@ -12,6 +12,7 @@ import {
 import {
   MAX_LIBRARY_RESULTS,
   activeEncounter,
+  activeParty,
   addGroup,
   addToEncounterInGroup,
   clearAllFilters,
@@ -39,13 +40,13 @@ import {
   toggleFitsBudget,
   toggleInEncounter,
   togglePartyLevelWindow,
-  updateParty,
 } from "../../store.ts";
 import { describeRange, highlightName } from "../../lib/browse.ts";
 import { difficultyFor, partyMath } from "../../lib/rules.ts";
 import { familyLabel, fmt } from "../../lib/text.ts";
 import type { SortKey } from "../../types.ts";
 import { ActiveFilterPills, FiltersPanel } from "../LibraryFilters.tsx";
+import { PartyNames, PartyNumbers } from "../PartyRoster.tsx";
 import { PasteImport, pasteImportKeyDown } from "../PasteImport.tsx";
 import { looksLikeImport } from "../../lib/importSniff.ts";
 import {
@@ -61,61 +62,13 @@ import {
 const QUICK_ORGS = ["all", "Minion", "Horde", "Elite", "Leader", "Solo"] as const;
 
 function QuickPartyTray() {
-  const party = activeEncounter().party;
-  const values = partyMath(party);
-  const commit = (
-    patch: Partial<Record<"heroes" | "level" | "victories" | "bonusMalice", unknown>>,
-  ) => {
-    updateParty({
-      heroes: patch.heroes ?? party.heroes,
-      level: patch.level ?? party.level,
-      victories: patch.victories ?? party.victories,
-      bonusMalice: patch.bonusMalice ?? party.bonusMalice,
-    });
-  };
+  const saved = activeParty();
+  const values = partyMath(activeEncounter().party);
   return (
     <div class="qa-party-tray" role="region" aria-label="Party settings">
-      <div class="qa-party-fields">
-        <label>
-          <span>Heroes</span>
-          <input
-            type="number"
-            min={1}
-            max={12}
-            value={party.heroes}
-            onChange={(event) => commit({ heroes: event.currentTarget.value })}
-          />
-        </label>
-        <label>
-          <span>Level</span>
-          <input
-            type="number"
-            min={1}
-            max={10}
-            value={party.level}
-            onChange={(event) => commit({ level: event.currentTarget.value })}
-          />
-        </label>
-        <label>
-          <span>Avg. Victories</span>
-          <input
-            type="number"
-            min={0}
-            max={20}
-            value={party.victories}
-            onChange={(event) => commit({ victories: event.currentTarget.value })}
-          />
-        </label>
-        <label>
-          <span>Bonus Malice</span>
-          <input
-            type="number"
-            min={0}
-            max={99}
-            value={party.bonusMalice}
-            onChange={(event) => commit({ bonusMalice: event.currentTarget.value })}
-          />
-        </label>
+      {saved ? <PartyNames /> : null}
+      <div class={`qa-party-fields ${saved ? "three" : ""}`}>
+        <PartyNumbers heroes={!saved} />
       </div>
       <div class="qa-party-metrics">
         <span>

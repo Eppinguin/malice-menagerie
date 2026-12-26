@@ -9,7 +9,7 @@ import { CaretIcon } from "../Icons.tsx";
 import { FeatureGlyph, iconGlyph, PayMalice } from "../Statblock.tsx";
 import {
   costLabel,
-  MaliceDock,
+  MalicePicker,
   MaliceEffect,
   selectedMalice,
   useMaliceAutoPick,
@@ -18,7 +18,7 @@ import { useState } from "preact/hooks";
 
 /** What is open under the strip: one feature to read and roll, or the whole
     Malice list to choose from. */
-type Open = { kind: "feature"; id: string } | { kind: "choose" } | null;
+type Open = { kind: "feature"; id: string } | { kind: "choose"; encounterId: string } | null;
 
 /** Malice in the Run list: the chosen features on one line, each a price to
     pay and a name to read. The returned parts sit on two rows of the strip. */
@@ -29,7 +29,8 @@ export function useMaliceStrip() {
   const features = selectedMalice(groups);
   const reading =
     open?.kind === "feature" ? features.find((feature) => feature.id === open.id) : undefined;
-  const choosing = open?.kind === "choose";
+  const encounterId = activeEncounter().id;
+  const choosing = open?.kind === "choose" && open.encounterId === encounterId;
   const status = maliceLoadStatus.value;
 
   const line = (
@@ -37,7 +38,14 @@ export function useMaliceStrip() {
       <span class="ds-glyph malice-skull" aria-hidden="true">
         d
       </span>
-      {features.map((feature) => {
+      {/* While choosing, the prices step aside: ticking a feature would wrap
+          this line and push the checklist from under the pointer. */}
+      {choosing ? (
+        <span class="malice-choosing">
+          <strong>Encounter Malice</strong> {features.length} selected
+        </span>
+      ) : null}
+      {(choosing ? [] : features).map((feature) => {
         const expanded = reading === feature;
         const short = feature.cost > activeEncounter().combat.malice;
         return (
@@ -66,13 +74,14 @@ export function useMaliceStrip() {
         </button>
       ) : (
         <button
-          class="malice-choose"
+          key="choose"
+          class={choosing ? "secondary compact-button" : "malice-choose"}
           aria-expanded={choosing}
           title="Choose this encounter's Malice features"
-          onClick={() => setOpen(choosing ? null : { kind: "choose" })}
+          onClick={() => setOpen(choosing ? null : { kind: "choose", encounterId })}
         >
-          {features.length ? "Choose" : "Choose Malice"}
-          <CaretIcon />
+          {choosing ? "Done" : features.length ? "Change" : "Choose Malice"}
+          {choosing || features.length ? null : <CaretIcon />}
         </button>
       )}
     </div>
@@ -81,7 +90,7 @@ export function useMaliceStrip() {
   const meta = reading ? [reading.distance, reading.target].filter(Boolean).join(" · ") : "";
   const body = choosing ? (
     <div class="malice-dock-body">
-      <MaliceDock />
+      <MalicePicker />
     </div>
   ) : reading ? (
     <div class="malice-dock-body malice-reading">

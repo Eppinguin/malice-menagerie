@@ -3,6 +3,7 @@ import { RedoIcon, UndoIcon } from "./Icons.tsx";
 
 export function Toast() {
   const { message, shown, action, undoStepId, redoStepId } = toastState.value;
+  const blocked = action?.blocked?.() ?? "";
   const hist = historyState.value;
   const showUndo = Boolean(undoStepId && hist.past[hist.past.length - 1]?.id === undoStepId);
   const showRedo = Boolean(redoStepId && hist.future[hist.future.length - 1]?.id === redoStepId);
@@ -12,7 +13,11 @@ export function Toast() {
       {action ? (
         <button
           class="toast-action"
+          aria-disabled={Boolean(blocked)}
+          aria-label={action.description}
+          title={blocked || action.description}
           onClick={() => {
+            if (blocked) return;
             const run = action.onClick;
             dismissToast();
             run();

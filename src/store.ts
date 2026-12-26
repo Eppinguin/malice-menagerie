@@ -3,6 +3,19 @@ import { requestSharedDice, setSharedRollReset } from "./lib/rollTransport.ts";
 import { computed, effect, signal } from "@preact/signals";
 import { clampInt, normalizeToken, uid } from "./lib/text.ts";
 import {
+  heroesHere,
+  type LineupChange,
+  lineupChange,
+  MAX_HEROES,
+  partyLabel,
+  partyOf,
+  restedHeroes,
+  sanitizeParty,
+  seatHeroes,
+  spareHeroName,
+  unseatHeroes,
+} from "./lib/party.ts";
+import {
   type History,
   navigate as navigateHistory,
   packHistory,
@@ -31,7 +44,13 @@ import {
   partyMath,
 } from "./lib/rules.ts";
 import type { CharacteristicKey } from "./lib/rules.ts";
-import { dedupeMaliceFeatures, featureText, isPriorMaliceGateway } from "./lib/malice.ts";
+import {
+  borrowedMaliceFamily,
+  dedupeMaliceFeatures,
+  extraMaliceStep,
+  featureText,
+  isPriorMaliceGateway,
+} from "./lib/malice.ts";
 import { isDazed } from "./lib/conditions.ts";
 import { planSummon, squadRules, type SquadRules } from "./lib/summons.ts";
 import {
@@ -112,8 +131,10 @@ import type {
   Negotiation,
   NegotiationLogEntry,
   NegotiationTrait,
+  PartyMember,
   PowerRollResult,
   RunLayout,
+  SavedParty,
   SectionName,
   SortKey,
   UIState,
@@ -164,6 +185,7 @@ function defaultState(): AppState {
   first.activePrepGroupId = (first.groups[0] as Group).id;
   return {
     encounters: [first],
+    parties: [],
     activeEncounterId: first.id,
     negotiations: [],
     activeNegotiationId: "",
@@ -177,7 +199,6 @@ function defaultState(): AppState {
       watchOpen: maliceDockDefault(),
       runLayout: "board",
       listHeroes: false,
-      maliceLibraryOpen: false,
       sort: "name",
       filtersOpen: false,
       sidebarCollapsed: false,
@@ -202,7 +223,6 @@ const maliceDockDefault = (): boolean =>
   typeof window === "undefined" || !window.matchMedia?.("(max-width: 620px)").matches;
 
 export const MAX_TURNS = 9;
-const MAX_HEROES = 12;
 
 /** Turns and turns taken, reading the older single `acted` flag when that is
     all a saved encounter has. */
@@ -289,6 +309,7 @@ function sanitizeEncounter(value: unknown, index: number): Encounter {
     base.heroes = value["heroes"].slice(0, MAX_HEROES).map((raw): Hero =>
       isRecord(raw)
         ? {
+            ...(typeof raw["id"] === "string" && raw["id"] ? { id: raw["id"] } : {}),
             name: asString(raw["name"], ""),
             acted: asBool(raw["acted"], false),
             conditions: asStringArray(raw["conditions"]),
@@ -296,6 +317,11 @@ function sanitizeEncounter(value: unknown, index: number): Encounter {
         : { name: "", acted: false, conditions: [] },
     );
   }
+  if (typeof value["partyId"] === "string" && value["partyId"]) base.partyId = value["partyId"];
+  const away = asStringArray(value["away"]);
+  if (away.length) base.away = away;
+  const playedAt = finiteTimestamp(value["playedAt"], 0);
+  if (playedAt) base.playedAt = playedAt;
 
   if (Array.isArray(value["groups"])) {
     const groups = value["groups"]
@@ -577,6 +603,15 @@ function sanitizeState(value: unknown): AppState {
     base.activeEncounterId = asString(value["activeEncounterId"], (encounters[0] as Encounter).id);
   }
 
+  if (Array.isArray(value["parties"])) {
+    const byId = new Map<string, SavedParty>();
+    for (const raw of value["parties"]) {
+      const party = sanitizeParty(raw);
+      if (party) byId.set(party.id, party);
+    }
+    base.parties = [...byId.values()];
+  }
+
   // Legacy migration: `view` used to be a single global `ui.view`, and `"talk"`
   // used to be stored on `enc.view` before `ui.section` separated tools from
   // per-encounter Prep/Run lenses.
@@ -649,7 +684,6 @@ function sanitizeState(value: unknown): AppState {
       watchOpen: asBool(ui["watchOpen"], maliceDockDefault()),
       runLayout: ui["runLayout"] === "list" ? "list" : "board",
       listHeroes: asBool(ui["listHeroes"], false),
-      maliceLibraryOpen: asBool(ui["maliceLibraryOpen"], false),
       sort: sort === "level" || sort === "ev" ? sort : "name",
       filtersOpen: asBool(ui["filtersOpen"], false),
       sidebarCollapsed: asBool(ui["sidebarCollapsed"], false),
@@ -698,7 +732,25 @@ function ensureIntegrity(draft: AppState): void {
     draft.activeEncounterId = (draft.encounters[0] as Encounter).id;
   if (!draft.negotiations.some((item) => item.id === draft.activeNegotiationId))
     draft.activeNegotiationId = (draft.negotiations[0] as Negotiation | undefined)?.id ?? "";
-  for (const enc of draft.encounters) ensureEncounterIntegrity(enc);
+  for (const enc of draft.encounters) {
+    ensureEncounterIntegrity(enc);
+    followParty(draft, enc);
+  }
+}
+
+/** Keep an encounter's heroes in step with its saved party. A fight that
+    hasn't begun starts with the Malice for whoever is here now; one under way
+    keeps its pool, and only the next rounds change. */
+function followParty(app: AppState, enc: Encounter): void {
+  if (!enc.partyId) return;
+  const party = partyOf(enc, app.parties);
+  if (!party) {
+    unseatHeroes(enc);
+    return;
+  }
+  const fresh = enc.combat.active && !hasCombatProgress(enc);
+  seatHeroes(enc, party);
+  if (fresh) enc.combat.malice = partyMath(enc.party).roundOne;
 }
 
 function loadState(): AppState {
@@ -892,6 +944,7 @@ export function mutate(fn: (draft: MutableDraft) => void, step?: HistoryStepMeta
   fn(draftView(app, enc));
   enc.updatedAt = Date.now();
   enc.revision = (enc.revision ?? 1) + 1;
+  if (enc.view === "combat" && hasCombatProgress(enc)) enc.playedAt = enc.updatedAt;
   ensureIntegrity(app);
   persist(app);
   const next = { ...app };
@@ -1006,6 +1059,17 @@ export const mobileNavOpen = signal<boolean>(false);
 /** Whether the Run Quick-Add monster drawer is open. Ephemeral. */
 export const quickAddOpen = signal<boolean>(false);
 
+/** Run's party panel, opened from its count or from wherever a name turns out
+    to matter. `names` goes straight to the form, at that seat's hero. */
+export const partyPanel = signal<{ names?: boolean; seat?: number; from?: "list" } | null>(null);
+
+/** Who is playing is changed in the panel only: names, or which party. */
+export function openPartyNames(seat = 0): void {
+  // With parties saved and none picked, picking one is the likelier answer.
+  const pick = !activeParty() && state.value.parties.length > 0;
+  partyPanel.value = pick ? { from: "list" } : { names: true, seat, from: "list" };
+}
+
 export function openQuickAdd(): void {
   mobileNavOpen.value = false;
   quickAddOpen.value = true;
@@ -1029,6 +1093,10 @@ export const lastMaliceRolls = signal<ReadonlyMap<string, PowerRollResult>>(new 
 export const sharedRollActive = signal<boolean>(false);
 export interface ToastAction {
   label: string;
+  /** Spoken in full where the label is short. */
+  description?: string;
+  /** Why it can't be used right now, read live; empty while it can. */
+  blocked?: () => string;
   onClick: () => void;
 }
 
@@ -1214,19 +1282,213 @@ export function updateParty(values: {
   victories: unknown;
   bonusMalice: unknown;
 }): void {
-  mutate(
-    (draft) => {
+  mutateApp(
+    (app) => {
       const enc = activeEncounter();
       const pristine = !hasCombatProgress(enc);
-      draft.party.heroes = clampInt(values.heroes, 1, MAX_HEROES);
-      draft.party.level = clampInt(values.level, 1, 10);
-      draft.party.victories = clampInt(values.victories, 0, 20);
-      draft.party.bonusMalice = clampInt(values.bonusMalice, 0, 99);
-      if (pristine && draft.combat.active) {
-        draft.combat.malice = partyMath(draft.party).roundOne;
+      enc.party = {
+        heroes: clampInt(values.heroes, 1, MAX_HEROES),
+        level: clampInt(values.level, 1, 10),
+        victories: clampInt(values.victories, 0, 20),
+        bonusMalice: clampInt(values.bonusMalice, 0, 99),
+      };
+      const saved = partyOf(enc, app.parties);
+      if (saved) {
+        saved.level = enc.party.level;
+        saved.victories = enc.party.victories;
+        // The count is whoever is here, not what was typed.
+        enc.party.heroes = heroesHere(enc, saved).length;
       }
+      if (pristine && enc.combat.active) enc.combat.malice = partyMath(enc.party).roundOne;
+      touchEncounter(enc);
     },
     { label: "Updated party", key: "party" },
+  );
+}
+
+function touchEncounter(enc: Encounter): void {
+  enc.updatedAt = Date.now();
+  enc.revision = (enc.revision ?? 1) + 1;
+}
+
+// ---------- Saved parties ----------
+
+/** The active encounter's saved party, if its heroes are more than a number. */
+export function activeParty(): SavedParty | undefined {
+  return partyOf(activeEncounter(), state.value.parties);
+}
+
+/** Point an encounter at a party, or at none, without losing sight of
+    whether its fight has begun. */
+function seatParty(enc: Encounter, party: SavedParty): void {
+  const pristine = !hasCombatProgress(enc);
+  enc.partyId = party.id;
+  seatHeroes(enc, party);
+  if (pristine && enc.combat.active) enc.combat.malice = partyMath(enc.party).roundOne;
+  touchEncounter(enc);
+}
+
+export interface PartyRow {
+  /** The member this row edits. */
+  id?: string;
+  /** The seat in the encounter whose turn and conditions this hero keeps. */
+  seat?: number;
+  name: string;
+}
+
+/** Save the names written for a party. With no `partyId` it is a new one, and
+    the active encounter takes it. Unnamed rows become "Hero 1", "Hero 2", … */
+export function saveParty(name: string, rows: readonly PartyRow[], partyId?: string): void {
+  const kept = rows.slice(0, MAX_HEROES);
+  if (!kept.length) return;
+  const title = name.trim();
+  const named = kept.filter((row) => row.name.trim());
+  const existing = state.value.parties.find((party) => party.id === partyId);
+  if (!existing && !title && !named.length) return;
+  mutateApp(
+    (app) => {
+      const enc = activeEncounter();
+      const party = app.parties.find((item) => item.id === partyId);
+      const taken = named.map((row) => ({ name: row.name }));
+      const members = kept.map((row, index): PartyMember => {
+        const before = party?.members.find((member) => member.id === row.id);
+        let heroName = row.name.trim();
+        if (!heroName) {
+          heroName = spareHeroName(taken, index + 1);
+          taken.push({ name: heroName });
+        }
+        return {
+          id: before?.id ?? uid("hero"),
+          name: heroName,
+        };
+      });
+      if (party) {
+        party.name = title;
+        party.members = members;
+        return;
+      }
+      // Whoever is already in the fight keeps their turn and conditions.
+      const seated = enc.heroes ?? [];
+      enc.heroes = members.flatMap(({ id, name: heroName }, index) => {
+        const hero = seated[kept[index]?.seat ?? -1];
+        return hero ? [{ ...hero, id, name: heroName }] : [];
+      });
+      const fresh: SavedParty = {
+        id: uuidv7(),
+        name: title,
+        members,
+        level: enc.party.level,
+        victories: enc.party.victories,
+      };
+      app.parties.push(fresh);
+      delete enc.away;
+      seatParty(enc, fresh);
+    },
+    { label: existing ? "Edited the party" : "Added a party" },
+  );
+}
+
+/** Play the active encounter with another saved party, at that party's last
+    level and Victories. */
+export function selectParty(partyId: string): void {
+  if (activeEncounter().partyId === partyId) return;
+  const target = state.value.parties.find((party) => party.id === partyId);
+  if (!target) return;
+  const stepId = mutateApp(
+    (app) => {
+      const enc = activeEncounter();
+      const party = app.parties.find((item) => item.id === partyId) as SavedParty;
+      const pristine = !hasCombatProgress(enc);
+      enc.party.level = party.level;
+      enc.party.victories = party.victories;
+      delete enc.away;
+      seatParty(enc, party);
+      if (pristine && enc.combat.active) enc.combat.malice = partyMath(enc.party).roundOne;
+    },
+    { label: `Switched to ${partyLabel(target)}` },
+  );
+  toast(`${partyLabel(target)} · level ${target.level}`, { undoStepId: stepId });
+}
+
+/** Back to a plain number of heroes for this encounter. The party is kept. */
+export function leaveParty(): void {
+  if (!activeEncounter().partyId) return;
+  const stepId = mutateApp(
+    () => {
+      const enc = activeEncounter();
+      unseatHeroes(enc);
+      touchEncounter(enc);
+    },
+    { label: "Switched to a number of heroes" },
+  );
+  toast("Using a number. The party is still saved.", { undoStepId: stepId });
+}
+
+export function deleteParty(partyId: string): void {
+  const target = state.value.parties.find((party) => party.id === partyId);
+  if (!target) return;
+  const stepId = mutateApp(
+    (app) => {
+      app.parties = app.parties.filter((party) => party.id !== partyId);
+    },
+    { label: `Deleted ${partyLabel(target)}` },
+  );
+  toast(`Deleted ${partyLabel(target)}. Its encounters keep their number of heroes.`, {
+    undoStepId: stepId,
+  });
+}
+
+/** Someone misses this encounter, or is back for it. */
+export function toggleHeroAway(memberId: string): void {
+  const party = activeParty();
+  const member = party?.members.find((item) => item.id === memberId);
+  if (!party || !member) return;
+  const enc = activeEncounter();
+  const away = !enc.away?.includes(memberId);
+  if (away && heroesHere(enc, party).length === 1) {
+    toast("At least one hero has to be here.");
+    return;
+  }
+  mutateApp(
+    () => {
+      const target = activeEncounter();
+      const others = (target.away ?? []).filter((id) => id !== memberId);
+      target.away = away ? [...others, memberId] : others;
+      touchEncounter(target);
+    },
+    { label: away ? `${member.name} is away` : `${member.name} is here` },
+  );
+}
+
+/** How this encounter's heroes differ from the fight the party last played
+    this evening: someone may have been struck out there and not here. */
+export function lineupSinceLastFight(): LineupChange | null {
+  const party = activeParty();
+  return party ? lineupChange(activeEncounter(), party, state.value.encounters, Date.now()) : null;
+}
+
+export function takeLastLineup(): void {
+  const change = lineupSinceLastFight();
+  if (!change) return;
+  mutateApp(
+    () => {
+      const target = activeEncounter();
+      target.away = change.away;
+      touchEncounter(target);
+    },
+    { label: "Same heroes as the last fight" },
+  );
+}
+
+export function addPartyHero(name: string): void {
+  const party = activeParty();
+  if (!party || party.members.length >= MAX_HEROES) return;
+  const hero = name.trim() || spareHeroName(party.members);
+  mutateApp(
+    (app) => {
+      partyOf(activeEncounter(), app.parties)?.members.push({ id: uid("hero"), name: hero });
+    },
+    { label: `Added ${hero}` },
   );
 }
 
@@ -1241,16 +1503,8 @@ function defaultEncounterName(existing: Encounter[]): string {
   }
 }
 
-/** The same heroes usually play the next fight: their names, from the most
-    recently used encounter that has any. */
-function latestHeroNames(app: AppState): Hero[] | null {
-  const named = app.encounters
-    .filter((enc) => enc.heroes?.some((hero) => hero.name))
-    .sort((a, b) => b.updatedAt - a.updatedAt)[0];
-  return named?.heroes ? restedHeroes(named.heroes) : null;
-}
-
-/** Create a fresh empty encounter, make it active, and stay in the current lens (Prep or Run). */
+/** The next fight is usually for the same table: heroes, level and Victories
+    carry over from the open encounter. */
 export function createEncounter(): string {
   let newId = "";
   let newName = "";
@@ -1258,8 +1512,11 @@ export function createEncounter(): string {
   mutateApp(
     (draft) => {
       const enc = newEncounter(defaultEncounterName(draft.encounters));
-      const names = latestHeroNames(draft);
-      if (names) enc.heroes = names;
+      const last = activeEncounter();
+      enc.party = { ...last.party, bonusMalice: 0 };
+      if (last.partyId) enc.partyId = last.partyId;
+      if (last.away) enc.away = [...last.away];
+      if (last.heroes) enc.heroes = restedHeroes(last.heroes);
       enc.view = inCombat ? "combat" : "builder";
       enc.activePrepGroupId = (enc.groups[0] as Group).id;
       draft.encounters.push(enc);
@@ -2426,6 +2683,7 @@ export async function resetCombat(encounterId?: string): Promise<void> {
         maliceSelectionInitialized: target.combat.maliceSelectionInitialized,
       };
       if (target.heroes) target.heroes = restedHeroes(target.heroes);
+      delete target.playedAt;
       target.updatedAt = Date.now();
     },
     { label: `Reset combat (${encounter.name})` },
@@ -2468,6 +2726,22 @@ export function nextRound(): void {
   });
 }
 
+/** The encounter as it was when this round began, if that is in this
+    session's undo history. */
+function beforeThisRound(enc: Encounter): Encounter | undefined {
+  const step = [...historyState.value.past]
+    .reverse()
+    .find((item) => item.kind === `round:${enc.id}:${enc.combat.round}`);
+  return step?.before.encounters.find((item) => item.id === enc.id);
+}
+
+/** The Malice this round brought: counted for the heroes who were here when it
+    began, even if someone has left or arrived since. */
+export function lastRoundGain(): number {
+  const enc = activeEncounter();
+  return (beforeThisRound(enc) ?? enc).party.heroes + enc.combat.round;
+}
+
 /**
  * Step back one round and remove the Malice that advancing into the current
  * round granted. When that round advance is in this session's undo history,
@@ -2477,12 +2751,9 @@ export function nextRound(): void {
 export function previousRound(): void {
   const enc = activeEncounter();
   if (enc.combat.round <= 1) return;
-  const currentRound = enc.combat.round;
-  const targetRound = currentRound - 1;
-  const roundStep = [...historyState.value.past]
-    .reverse()
-    .find((step) => step.kind === `round:${enc.id}:${currentRound}`);
-  const prevEnc = roundStep?.before.encounters.find((item) => item.id === enc.id);
+  const targetRound = enc.combat.round - 1;
+  const prevEnc = beforeThisRound(enc);
+  const undoneGain = lastRoundGain();
   const prevMarks = prevEnc
     ? new Map(
         prevEnc.combat.instances.map((item) => [
@@ -2495,7 +2766,6 @@ export function previousRound(): void {
 
   const stepId = mutate(
     (draft) => {
-      const undoneGain = draft.party.heroes + draft.combat.round;
       draft.combat.malice = Math.max(0, draft.combat.malice - undoneGain);
       draft.combat.round -= 1;
       draft.combat.instances.forEach((instance) => {
@@ -2504,7 +2774,10 @@ export function previousRound(): void {
         instance.reactions = saved ? saved.reactions : [];
       });
       draft.heroes?.forEach((hero, seat) => {
-        hero.acted = prevEnc?.heroes?.[seat]?.acted ?? false;
+        const before = hero.id
+          ? prevEnc?.heroes?.find((item) => item.id === hero.id)
+          : prevEnc?.heroes?.[seat];
+        hero.acted = before?.acted ?? false;
       });
       if (prevEffects) {
         const existingIds = new Set(draft.combat.activeEffects.map((effect) => effect.id));
@@ -2516,7 +2789,7 @@ export function previousRound(): void {
     { label: `Back to round ${targetRound}` },
   );
   const combat = activeEncounter().combat;
-  toast(`Round ${combat.round} · −${activeEncounter().party.heroes + (combat.round + 1)} Malice`, {
+  toast(`Round ${combat.round} · −${undoneGain} Malice`, {
     undoStepId: stepId,
   });
 }
@@ -2590,11 +2863,6 @@ export function markGroupTurn(groupId: string): void {
 
 // ---------- Heroes in the Run list ----------
 
-/** The same heroes, fresh for a new fight. */
-function restedHeroes(heroes: Hero[]): Hero[] {
-  return heroes.map(({ name }) => ({ name, acted: false, conditions: [] }));
-}
-
 /** One hero per seat at the table, whether or not they have been named. */
 export function heroRoster(enc: Encounter): Hero[] {
   return Array.from(
@@ -2614,11 +2882,6 @@ function mutateHero(seat: number, change: (hero: Hero) => void, label: string): 
     },
     { label },
   );
-}
-
-export function renameHero(seat: number, name: string): void {
-  const next = name.trim();
-  mutateHero(seat, (hero) => (hero.name = next), `Renamed to ${next || `Hero ${seat + 1}`}`);
 }
 
 export function toggleHeroTurn(seat: number): void {
@@ -3484,19 +3747,37 @@ const encounterMaliceGroups = computed<MaliceGroup[]>(() => {
     });
   }
 
+  const familyFeatures = (family: string, maxLevel: number) =>
+    dedupeMaliceFeatures(
+      features.filter(
+        (feature) =>
+          !feature.isHomebrew &&
+          feature.scope === "family" &&
+          feature.family === family &&
+          feature.minLevel <= maxLevel &&
+          !isPriorMaliceGateway(feature),
+      ),
+    ).sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
+
+  const borrowed = new Map<string, { by: string[]; features: MaliceFeature[] }>();
   for (const familyInfo of [...activeFamilies.values()].sort((a, b) =>
     a.label.localeCompare(b.label),
   )) {
-    const available = features.filter(
-      (feature) =>
-        !feature.isHomebrew &&
-        feature.scope === "family" &&
-        feature.family === familyInfo.family &&
-        feature.minLevel <= familyInfo.maxLevel &&
-        !isPriorMaliceGateway(feature),
-    );
-    const groupFeatures = dedupeMaliceFeatures(available).sort(
-      (a, b) => a.cost - b.cost || a.name.localeCompare(b.name),
+    // The features a family may borrow are listed themselves, so the entry
+    // that only points at them is left out.
+    const groupFeatures = familyFeatures(familyInfo.family, familyInfo.maxLevel).filter(
+      (feature) => {
+        const lender = borrowedMaliceFamily(feature);
+        if (!lender) return true;
+        if (activeFamilies.has(lender)) return false;
+        const lent = familyFeatures(lender, familyInfo.maxLevel);
+        if (!lent.length) return true;
+        const entry = borrowed.get(lender) ?? { by: [], features: [] };
+        entry.by.push(familyInfo.label);
+        if (lent.length > entry.features.length) entry.features = lent;
+        borrowed.set(lender, entry);
+        return false;
+      },
     );
     if (!groupFeatures.length) continue;
     groups.push({
@@ -3504,6 +3785,15 @@ const encounterMaliceGroups = computed<MaliceGroup[]>(() => {
       label: familyInfo.label,
       subtitle: `Available through level ${familyInfo.maxLevel}`,
       features: groupFeatures,
+    });
+  }
+  for (const [family, entry] of borrowed) {
+    groups.push({
+      id: family,
+      label: familyDisplayLabel(family),
+      subtitle: `Open to ${entry.by.join(" and ")}`,
+      borrowed: true,
+      features: entry.features,
     });
   }
   return groups;
@@ -3526,7 +3816,9 @@ export function allRelevantMaliceFeatures(groups: MaliceGroup[]): MaliceFeature[
   return values;
 }
 
-export function suggestedMaliceFeatureIds(groups: MaliceGroup[]): string[] {
+export function suggestedMaliceFeatureIds(available: MaliceGroup[]): string[] {
+  // A creature's own Malice comes first; borrowed features are there to choose.
+  const groups = available.filter((group) => !group.borrowed);
   const all = allRelevantMaliceFeatures(groups);
   if (!all.length) return [];
 
@@ -3602,14 +3894,16 @@ export function ensureMaliceSelection(): void {
 
 export function autoPickMalice(): void {
   if (!maliceSelectionReady.peek()) return;
-  const groups = relevantMaliceGroups();
-  const suggested = suggestedMaliceFeatureIds(groups);
-  mutate((draft) => {
-    draft.combat.selectedMaliceFeatureIds = suggested;
-    draft.combat.maliceSelectionInitialized = true;
-  });
+  const suggested = suggestedMaliceFeatureIds(relevantMaliceGroups());
+  const stepId = mutate(
+    (draft) => {
+      draft.combat.selectedMaliceFeatureIds = suggested;
+      draft.combat.maliceSelectionInitialized = true;
+    },
+    { label: "Auto picked Malice" },
+  );
   expandMaliceByDefault(suggested);
-  toast(`${suggested.length} Malice features selected`);
+  toast(`${suggested.length} Malice features selected`, { undoStepId: stepId });
 }
 
 export function addMaliceSelection(featureId: string): void {
@@ -3639,12 +3933,6 @@ export function maliceDisclosure(featureId: string) {
     `combat-malice/${featureId}`,
     defaultExpandedMaliceFeatures.value.has(featureId),
   );
-}
-
-export function toggleMaliceLibrary(): void {
-  mutate((draft) => {
-    draft.ui.maliceLibraryOpen = !draft.ui.maliceLibraryOpen;
-  });
 }
 
 export function toggleMaliceDock(): void {
@@ -3824,7 +4112,45 @@ export function useMaliceFeature(featureId: string): void {
     },
     { label: `Used ${feature.name}` },
   );
-  toast(`${feature.name} · −${feature.cost} Malice`, { undoStepId: stepId });
+  toastMalicePaid(feature.name, feature.cost, stepId, extraMaliceStep(feature));
+}
+
+/** Say what was paid. An open-ended price offers more of the same; the extra
+    joins that payment, so one Undo gives all of it back. */
+function toastMalicePaid(name: string, paid: number, stepId: string, extra: number): void {
+  if (!extra) {
+    toast(`${name} · −${paid} Malice`, { undoStepId: stepId });
+    return;
+  }
+  const encounterId = activeEncounter().id;
+  const blocked = () =>
+    activeEncounter().id !== encounterId
+      ? "Paid in another encounter"
+      : activeEncounter().combat.malice < extra
+        ? `Need ${extra} Malice`
+        : "";
+  toast(`${name} · −${paid} Malice`, {
+    undoStepId: stepId,
+    durationMs: 8_000,
+    action: {
+      label: `Spend ${extra} more`,
+      description: `Spend ${extra} more Malice on ${name}`,
+      blocked,
+      onClick: () => {
+        if (blocked()) return;
+        const past = historyState.value.past;
+        const latest = past[past.length - 1]?.id === stepId;
+        // Something else happened since: the extra is then a step of its own.
+        const ownStep = mutate(
+          (draft) => {
+            draft.combat.malice -= extra;
+          },
+          latest ? undefined : { label: `${name} (−${extra} Malice)` },
+        );
+        toastMalicePaid(name, paid + extra, ownStep || stepId, extra);
+      },
+    },
+  });
 }
 
 export function spendAbilityMalice(cost: number, name: string): void {

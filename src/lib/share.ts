@@ -15,6 +15,7 @@ import {
 } from "./homebrew.ts";
 import { flattenMalicePayload } from "./malice.ts";
 import { attitudeOf } from "./negotiation.ts";
+import { sanitizeParty } from "./party.ts";
 import { clampInt, uid } from "./text.ts";
 import { isRecord } from "../types.ts";
 import type {
@@ -23,6 +24,7 @@ import type {
   HomebrewMalice,
   HomebrewMonster,
   Negotiation,
+  SavedParty,
   RawMaliceRecord,
   RawStatblock,
 } from "../types.ts";
@@ -46,6 +48,8 @@ export interface ShareBundleV1 {
   malice?: HomebrewMalice[];
   encounters?: Encounter[];
   negotiations?: Negotiation[];
+  /** Full backups only: a shared encounter never names the players. */
+  parties?: SavedParty[];
 }
 
 export type ImportItemKind = "monster" | "malice" | "encounter" | "negotiation";
@@ -170,6 +174,9 @@ export function buildEncounterBundle(
     : stripEncounterCombat(encounter);
   // The players' names are not part of the encounter being shared.
   delete prepared.heroes;
+  delete prepared.partyId;
+  delete prepared.away;
+  delete prepared.playedAt;
   const monsterById = new Map(allMonsters.map((m) => [m.id, m]));
   const maliceById = new Map(allMalice.map((m) => [m.id, m]));
 
@@ -245,6 +252,7 @@ export function buildPackBundle(app: AppState, mode: "homebrew" | "all"): ShareB
     ...(malice.length ? { malice } : {}),
     ...(encounters.length ? { encounters } : {}),
     ...(negotiations.length ? { negotiations } : {}),
+    ...(mode === "all" && app.parties.length ? { parties: structuredClone(app.parties) } : {}),
   };
 }
 
@@ -579,6 +587,12 @@ export function validateParsedBundle(
         : [],
     );
 
+    const parties = dedupeById(
+      Array.isArray(parsed["parties"])
+        ? parsed["parties"].map(sanitizeParty).filter((item): item is SavedParty => item !== null)
+        : [],
+    );
+
     if (!monsters.length && !malice.length && !encounters.length && !negotiations.length) {
       return {
         ok: false,
@@ -618,6 +632,7 @@ export function validateParsedBundle(
         ...(malice.length ? { malice } : {}),
         ...(encounters.length ? { encounters } : {}),
         ...(negotiations.length ? { negotiations } : {}),
+        ...(parties.length ? { parties } : {}),
       },
     };
   }
@@ -783,7 +798,13 @@ export function analyzeImportBundle(bundle: ShareBundleV1, current: AppState): I
     const incomingHasLiveCombat = Boolean(enc.combat?.active || enc.combat?.instances?.length);
     const base = existing && !incomingHasLiveCombat ? stripEncounterCombat(existing) : existing;
     // A shared encounter carries no heroes; that alone doesn't make it different.
-    const { heroes: _heroes, ...unnamed } = base ?? {};
+    const {
+      heroes: _heroes,
+      partyId: _partyId,
+      away: _away,
+      playedAt: _playedAt,
+      ...unnamed
+    } = base ?? {};
     const compareExisting = base && !enc.heroes ? unnamed : base;
     const { status, defaultDecision } = classifyConflict(existing, enc, compareExisting, enc);
     const enemies = Array.isArray(enc.items)
@@ -1066,6 +1087,12 @@ export function applyImportToAppState(
     }
   }
 
+  // Parties a backup brings along; one still here is newer than its backup.
+  for (const party of bundle.parties ?? []) {
+    if (!draft.parties.some((item) => item.id === party.id))
+      draft.parties.push(structuredClone(party));
+  }
+
   // 3. Encounters (remapping any copied monster & malice IDs).
   for (const rawEnc of bundle.encounters ?? []) {
     const decision = decisions.get(itemKey("encounter", rawEnc.id)) ?? "add";
@@ -1090,8 +1117,12 @@ export function applyImportToAppState(
         monsterIdMap,
         maliceIdMap,
       });
-      const heroes = draft.encounters[existingIdx]?.heroes;
-      if (heroes && !next.heroes) next.heroes = heroes;
+      const { heroes, partyId, away } = draft.encounters[existingIdx] ?? {};
+      if (heroes && !next.heroes) {
+        next.heroes = heroes;
+        if (partyId) next.partyId = partyId;
+        if (away) next.away = away;
+      }
       draft.encounters[existingIdx] = next;
       updated += 1;
       recordPrimary("encounter", rawEnc.id, next.id);

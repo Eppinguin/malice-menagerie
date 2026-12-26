@@ -44,6 +44,7 @@ function makeEmptyState(): AppState {
   return {
     encounters: [enc],
     activeEncounterId: enc.id,
+    parties: [],
     negotiations: [],
     activeNegotiationId: "",
     homebrewMonsters: [],
@@ -56,7 +57,6 @@ function makeEmptyState(): AppState {
       watchOpen: true,
       runLayout: "board",
       listHeroes: false,
-      maliceLibraryOpen: false,
       sort: "name",
       filtersOpen: false,
       sidebarCollapsed: false,

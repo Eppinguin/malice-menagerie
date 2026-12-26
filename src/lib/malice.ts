@@ -1,4 +1,4 @@
-import { numberFrom, slugToLabel } from "./text.ts";
+import { numberFrom, plainText, slugToLabel } from "./text.ts";
 import { pathTokens, sourceUrl, STATBLOCK_RE } from "./repo.ts";
 import { isRecord } from "../types.ts";
 import type {
@@ -383,8 +383,26 @@ export function featureText(feature: MaliceFeature): string {
     .join(" ");
 }
 
+/** How much Malice buys one more helping of an open-ended ("5+") feature, or 0
+    when its price is fixed or the extra is paid on later turns. */
+export function extraMaliceStep(feature: MaliceFeature): number {
+  if (!feature.costText.includes("+")) return 0;
+  const text = plainText(featureText(feature));
+  if (/at the start of each of [^.]* turns[^.]* spend/i.test(text)) return 0;
+  const step = /\b(?:each|every) (?:additional )?(\d+) (?:additional )?malice/i.exec(text)?.[1];
+  return step ? Math.max(1, Number(step)) : 1;
+}
+
 export function isPriorMaliceGateway(feature: MaliceFeature): boolean {
   return feature.name.trim().toLowerCase() === "prior malice features";
+}
+
+/** The family a "Goblin Malice Features" entry opens up: bugbears and hobgoblins
+    may use goblin Malice. Empty for every other feature. */
+export function borrowedMaliceFamily(feature: MaliceFeature): string {
+  if (feature.isHomebrew || isPriorMaliceGateway(feature)) return "";
+  const name = /^(.+) malice features$/i.exec(feature.name.trim())?.[1];
+  return name ? name.toLowerCase().replace(/\s+/g, "-") : "";
 }
 
 export function dedupeMaliceFeatures(features: readonly MaliceFeature[]): MaliceFeature[] {

@@ -1,12 +1,12 @@
 import { disclosure } from "../../lib/disclosure.ts";
-import { useEffect } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { maliceLoadStatus } from "../../data.ts";
-import { featureText } from "../../lib/malice.ts";
-import { plainText, richText } from "../../lib/text.ts";
+import { richText } from "../../lib/text.ts";
 import {
   activeEncounter,
   addMaliceSelection,
   allRelevantMaliceFeatures,
+  autoPickMalice,
   ensureMaliceSelection,
   maliceDisclosure,
   lastMaliceRolls,
@@ -19,8 +19,6 @@ import {
   retryMalice,
   rollMaliceFeature,
   sharedRollActive,
-  state,
-  toggleMaliceLibrary,
   useMaliceFeature,
 } from "../../store.ts";
 import type { EdgeState, FeatureEffect, MaliceFeature, MaliceGroup } from "../../types.ts";
@@ -33,7 +31,7 @@ import {
   rollSerial,
   TierMark,
 } from "../Statblock.tsx";
-import { PenLoop } from "../Pen.tsx";
+import { PenLoop, PenTick } from "../Pen.tsx";
 import { CaretIcon, CloseIcon, ExternalIcon, PencilIcon, PlusIcon, ShareIcon } from "../Icons.tsx";
 
 export function costLabel(feature: MaliceFeature): string {
@@ -192,28 +190,19 @@ export function MaliceFeaturePreview({
   );
 }
 
-function MaliceCard({ feature, interactive }: { feature: MaliceFeature; interactive: boolean }) {
+function MaliceCard({ feature }: { feature: MaliceFeature }) {
   const { open: expanded, toggle } = maliceDisclosure(feature.id);
   const meta = [feature.distance, feature.target].filter(Boolean).join(" · ");
   return (
     <article class={`malice-card ${expanded ? "expanded" : "collapsed"}`}>
       <div class="malice-card-head">
-        {interactive ? (
-          <PayMalice
-            class="malice-cost"
-            cost={feature.cost}
-            label={costLabel(feature)}
-            name={feature.name}
-            onPay={() => useMaliceFeature(feature.id)}
-          />
-        ) : (
-          <span
-            class="malice-cost malice-cost-static"
-            title={feature.costText || `${feature.cost} Malice`}
-          >
-            {costLabel(feature)}
-          </span>
-        )}
+        <PayMalice
+          class="malice-cost"
+          cost={feature.cost}
+          label={costLabel(feature)}
+          name={feature.name}
+          onPay={() => useMaliceFeature(feature.id)}
+        />
         <button class="malice-toggle" aria-expanded={expanded} onClick={toggle}>
           <strong>
             <FeatureGlyph glyph={iconGlyph(feature.icon)} />
@@ -272,52 +261,12 @@ function MaliceCard({ feature, interactive }: { feature: MaliceFeature; interact
                 feature={feature}
                 effect={effect}
                 effectIndex={effectIndex}
-                interactive={interactive}
               />
             ))}
           </div>
         </div>
       ) : null}
     </article>
-  );
-}
-
-function AvailableItem({ feature }: { feature: MaliceFeature }) {
-  const preview = plainText(featureText(feature));
-  const shortPreview = preview.length > 150 ? `${preview.slice(0, 147)}…` : preview;
-  return (
-    <div class="malice-library-item" title={preview}>
-      <span class="malice-library-cost">{costLabel(feature)}</span>
-      <div class="malice-library-copy">
-        <strong>{feature.name}</strong>
-        {shortPreview ? <span>{shortPreview}</span> : null}
-      </div>
-      <button class="malice-add" onClick={() => addMaliceSelection(feature.id)}>
-        <PlusIcon />
-        Add
-      </button>
-      {feature.isHomebrew && feature.homebrewId ? (
-        <button
-          type="button"
-          class="icon-button"
-          title="Edit custom Malice"
-          aria-label={`Edit ${feature.name}`}
-          onClick={() => openEditCustomMalice(feature.homebrewId!)}
-        >
-          <PencilIcon />
-        </button>
-      ) : feature.source ? (
-        <a
-          href={feature.source}
-          target="_blank"
-          rel="noreferrer"
-          aria-label="Open source"
-          title="Open on SteelCompendium"
-        >
-          <ExternalIcon />
-        </a>
-      ) : null}
-    </div>
   );
 }
 
@@ -337,118 +286,184 @@ export function selectedMalice(groups: MaliceGroup[]): MaliceFeature[] {
     .filter((feature): feature is MaliceFeature => feature !== undefined);
 }
 
-export function MaliceDock({ mode = "combat" }: { mode?: "combat" | "prep" } = {}) {
-  const groups = relevantMaliceGroups();
+/** Why there is nothing to choose from yet, and the way on. */
+function MaliceNotice({ groups }: { groups: MaliceGroup[] }) {
   const status = maliceLoadStatus.value;
-  const selectionReady = maliceSelectionReady.value;
+  const ready = maliceSelectionReady.value;
+  if (ready && groups.length) return null;
+  return (
+    <div class="malice-empty-bar">
+      <span class="dock-loading" role="status">
+        {status === "loading"
+          ? "Loading official Malice…"
+          : status === "failed"
+            ? "Could not load official Malice."
+            : !ready
+              ? "Auto pick requires all encounter statblocks to be available."
+              : "No matching Malice features found."}
+      </span>
+      {status === "failed" ? (
+        <button type="button" class="secondary compact-button" onClick={retryMalice}>
+          Retry Malice
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** One feature on the checklist: the line ticks it, the caret unfolds its rules. */
+function PickRow({ feature, picked }: { feature: MaliceFeature; picked: boolean }) {
+  const [open, setOpen] = useState(false);
+  const meta = [feature.distance, feature.target].filter(Boolean).join(" · ");
+  return (
+    <li class={`malice-pick ${picked ? "picked" : ""}`}>
+      <div class="malice-pick-line">
+        <button
+          type="button"
+          role="checkbox"
+          class="malice-pick-toggle"
+          aria-checked={picked}
+          aria-label={`${feature.name}, ${feature.costText || `${feature.cost} Malice`}`}
+          onClick={() =>
+            picked ? removeMaliceSelection(feature.id) : addMaliceSelection(feature.id)
+          }
+        >
+          <span class="malice-pick-box">{picked ? <PenTick seed={feature.id} /> : null}</span>
+          <span class="malice-pick-cost">{costLabel(feature)}</span>
+          <span class="malice-pick-name">{feature.name}</span>
+        </button>
+        <button
+          type="button"
+          class="malice-pick-read"
+          aria-expanded={open}
+          aria-label={`Rules for ${feature.name}`}
+          title={open ? "Close" : `Read ${feature.name}`}
+          onClick={() => setOpen(!open)}
+        >
+          <CaretIcon />
+        </button>
+      </div>
+      {open ? (
+        <div class="malice-pick-rules">
+          {meta ? <div class="malice-meta">{meta}</div> : null}
+          <div class="malice-copy">
+            {feature.effects.map((effect, index) => (
+              <MaliceEffect
+                key={index}
+                feature={feature}
+                effect={effect}
+                effectIndex={index}
+                interactive={false}
+              />
+            ))}
+          </div>
+          {feature.isHomebrew && feature.homebrewId ? (
+            <div class="malice-pick-links">
+              <button
+                type="button"
+                class="text-button"
+                onClick={() => openEditCustomMalice(feature.homebrewId!)}
+              >
+                <PencilIcon />
+                Edit
+              </button>
+              <button
+                type="button"
+                class="text-button"
+                onClick={() => openShareDialog("malice", feature.homebrewId!)}
+              >
+                <ShareIcon />
+                Share
+              </button>
+            </div>
+          ) : feature.source ? (
+            <div class="malice-pick-links">
+              <a class="text-button" href={feature.source} target="_blank" rel="noreferrer">
+                <ExternalIcon />
+                SteelCompendium
+              </a>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+/** The encounter's Malice as one checklist: every feature its creatures can
+    use, ticked in place. Lines never move, so ticking one loses nothing. */
+export function MalicePicker() {
+  const groups = relevantMaliceGroups();
   useMaliceAutoPick(groups);
-  const notice =
-    !selectionReady || !groups.length ? (
-      <div class="malice-empty-bar">
-        <span class="dock-loading" role="status">
-          {status === "loading"
-            ? "Loading official Malice…"
-            : status === "failed"
-              ? "Could not load official Malice."
-              : !selectionReady
-                ? "Auto pick requires all encounter statblocks to be available."
-                : "No matching Malice features found."}
-        </span>
-        {status === "failed" ? (
-          <button type="button" class="secondary compact-button" onClick={retryMalice}>
-            Retry Malice
-          </button>
-        ) : null}
-        {!groups.length ? (
+  const picked = new Set(activeEncounter().combat.selectedMaliceFeatureIds);
+  // What makes these creatures themselves comes first, what everyone has last.
+  const ordered = [
+    ...groups.filter((group) => group.id !== "basic"),
+    ...groups.filter((group) => group.id === "basic"),
+  ];
+  return (
+    <div class="malice-picker">
+      <div class="malice-picker-tools">
+        {groups.length ? (
           <button
             type="button"
             class="secondary compact-button"
-            onClick={() => openNewCustomMalice({ pinOnSave: true })}
+            disabled={!maliceSelectionReady.value}
+            title="Choose a balanced 3–4 feature set"
+            onClick={autoPickMalice}
           >
-            <PlusIcon />
-            <span>Custom Malice</span>
+            Auto pick
           </button>
         ) : null}
+        <button
+          type="button"
+          class="secondary compact-button malice-new-custom"
+          title="Author a custom Malice feature and pick it for this encounter"
+          onClick={() => openNewCustomMalice({ pinOnSave: true })}
+        >
+          <PlusIcon />
+          <span>Custom Malice</span>
+        </button>
       </div>
-    ) : null;
-  if (!groups.length) return notice;
+      <MaliceNotice groups={groups} />
+      {ordered.length ? (
+        <div class="malice-picker-groups">
+          {ordered.map((group) => (
+            <section key={group.id} aria-label={`${group.label} Malice`}>
+              <h4>
+                {group.label}
+                {group.id === "basic" || group.borrowed ? <small>{group.subtitle}</small> : null}
+              </h4>
+              <ul>
+                {group.features.map((feature) => (
+                  <PickRow key={feature.id} feature={feature} picked={picked.has(feature.id)} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
-  const interactive = mode === "combat";
+/** The selected features as cards to read, pay and roll during the fight. */
+export function MaliceDock() {
+  const groups = relevantMaliceGroups();
+  useMaliceAutoPick(groups);
   const selected = selectedMalice(groups);
-  const selectedSet = new Set(selected.map((feature) => feature.id));
-  const availableGroups: MaliceGroup[] = groups
-    .map((group) => ({
-      ...group,
-      features: group.features.filter((feature) => !selectedSet.has(feature.id)),
-    }))
-    .filter((group) => group.features.length);
-  const availableCount = availableGroups.reduce((sum, group) => sum + group.features.length, 0);
-  const libraryOpen = state.value.ui.maliceLibraryOpen;
-
   return (
     <>
-      {notice}
-      <section class="malice-selection-shell">
-        {selected.length ? (
-          <div class={`malice-selected-grid ${mode === "prep" ? "malice-selected-stack" : ""}`}>
-            {selected.map((feature) => (
-              <MaliceCard key={feature.id} feature={feature} interactive={interactive} />
-            ))}
-          </div>
-        ) : (
-          <div class="malice-selection-empty">No Malice features selected.</div>
-        )}
-      </section>
-      <section class={`malice-library-shell ${libraryOpen ? "open" : ""}`}>
-        <div class="malice-library-head-bar">
-          <button
-            class="malice-library-toggle"
-            aria-expanded={libraryOpen}
-            onClick={toggleMaliceLibrary}
-          >
-            <div>
-              <strong>Available</strong>
-              <span>
-                {availableCount} more
-                {availableGroups.length
-                  ? ` · ${availableGroups.map((group) => group.label).join(", ")}`
-                  : ""}
-              </span>
-            </div>
-            <CaretIcon class="malice-library-mark" />
-          </button>
-          <button
-            type="button"
-            class="secondary compact-button malice-new-custom"
-            title="Author a custom Malice feature and pin it to this encounter"
-            onClick={() => openNewCustomMalice({ pinOnSave: true })}
-          >
-            <PlusIcon />
-            <span>Custom Malice</span>
-          </button>
+      <MaliceNotice groups={groups} />
+      {selected.length ? (
+        <div class="malice-selected-grid">
+          {selected.map((feature) => (
+            <MaliceCard key={feature.id} feature={feature} />
+          ))}
         </div>
-        {libraryOpen ? (
-          <div class="malice-library-body">
-            {availableGroups.length ? (
-              availableGroups.map((group) => (
-                <section class="malice-library-group" key={group.id}>
-                  <header>
-                    <strong>{group.label}</strong>
-                    <span>{group.features.length}</span>
-                  </header>
-                  <div class="malice-library-list">
-                    {group.features.map((feature) => (
-                      <AvailableItem key={feature.id} feature={feature} />
-                    ))}
-                  </div>
-                </section>
-              ))
-            ) : (
-              <div class="malice-selection-empty">All available features are selected.</div>
-            )}
-          </div>
-        ) : null}
-      </section>
+      ) : groups.length ? (
+        <div class="malice-selection-empty">No Malice features selected.</div>
+      ) : null}
     </>
   );
 }

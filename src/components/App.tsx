@@ -13,6 +13,7 @@ import {
   encounterTotals,
   homebrewStudioState,
   importDialogState,
+  lastRoundGain,
   mobileNavOpen,
   nextRound,
   openConditionPickerFor,
@@ -47,6 +48,7 @@ import { BuilderView } from "./builder/BuilderView.tsx";
 import { CombatView } from "./combat/CombatView.tsx";
 import { EdgeMenu } from "./combat/EdgeMenu.tsx";
 import { QuickAddDrawer } from "./combat/QuickAddDrawer.tsx";
+import { HeroesHere } from "./PartyRoster.tsx";
 import { EncounterSwitcher } from "./EncounterSwitcher.tsx";
 import {
   ChevronLeftIcon,
@@ -346,7 +348,7 @@ function CombatControls() {
   const combat = enc.combat;
   const { taken: acted, turns: total } = turnTally();
   const nextGain = enc.party.heroes + combat.round + 1;
-  const undoGain = enc.party.heroes + combat.round;
+  const undoGain = lastRoundGain();
   const atStart = combat.round <= 1;
   const complete = total > 0 && acted === total;
   return (
@@ -435,7 +437,7 @@ function Topbar() {
   const isBuilder = view === "builder";
   const isTalk = view === "talk";
   const isCombat = view === "combat";
-  const undoGain = enc.party.heroes + combat.round;
+  const undoGain = lastRoundGain();
   const negotiation = activeNegotiation();
   const creating = creatingNegotiation.value;
   const totals = isBuilder ? encounterTotals() : null;
@@ -491,6 +493,7 @@ function Topbar() {
         >
           {legend}
         </span>
+        {isCombat ? <HeroesHere /> : null}
       </div>
       {!isTalk ? <EncounterLensSwitch /> : null}
       <div class="top-actions">
