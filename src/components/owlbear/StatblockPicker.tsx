@@ -71,7 +71,7 @@ export function StatblockPicker({
         )}
       </div>
       {total > 6 ? (
-        <small class="owlbear-hint small">Showing 6 of {total} — keep typing to narrow.</small>
+        <small class="settings-note">Showing 6 of {total}. Keep typing to narrow.</small>
       ) : null}
     </li>
   );

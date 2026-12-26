@@ -368,7 +368,7 @@ function adoptPort(port: MessagePort, sessionId: string, pairingToken: string): 
 function startWorker(roomId: string): void {
   if (typeof SharedWorker === "undefined") {
     // Browsers without SharedWorker (e.g. Safari/iPadOS) can still pair via
-    // Malice's Settings → Integrations → Owlbear Rodeo site link.
+    // Malice's Settings → Owlbear Rodeo site link.
     return;
   }
   let worker: SharedWorker;

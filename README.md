@@ -26,7 +26,7 @@ An optional companion extension connects your encounter directly to an Owlbear R
 1. In Owlbear Rodeo, open **Extensions → Add Custom Extension** and paste:
    `https://malice-menagerie.pages.dev/obr/manifest.json`
 2. Enable **Malice Menagerie** in your room.
-3. Connect from Malice (**Settings → Integrations → Owlbear Rodeo**) or from the extension popover in Owlbear.
+3. Open the Malice extension in your room and press **Connect**. You can also start from Malice with a room link (**Settings → Owlbear Rodeo → Use a room link instead**).
 
 **What it does:**
 

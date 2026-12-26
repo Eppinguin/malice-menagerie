@@ -1,4 +1,4 @@
-import { disclosure, disclosureDetails } from "../../lib/disclosure.ts";
+import { disclosureDetails } from "../../lib/disclosure.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
   connectFromSite,
@@ -30,17 +30,21 @@ function defaultManifestUrl(): string {
   return `${origin}${EXTENSION_MANIFEST_PATH}`;
 }
 
+/** The extension's own Connect button is the way in; a room link is the side door. */
 export function OwlbearConnectForm() {
   const [room, setRoom] = useState(() => savedConnectionField("room"));
-  const [extension, setExtension] = useState(() =>
-    preferredExtensionAddress(
+  // Left blank unless it differs from the usual address, so it reads as the option it is.
+  const [extension, setExtension] = useState(() => {
+    const preferred = preferredExtensionAddress(
       savedConnectionField("extension"),
       owlbearStore.value.trustedOrigins,
       window.location.origin,
-    ),
-  );
-  const [settingsDefault] = useState(() => !extension);
-  const { setOpen: setSettingsOpen } = disclosure("owlbear-connection", settingsDefault);
+    );
+    return preferred === defaultManifestUrl() ? "" : preferred;
+  });
+  // Every link, from either side, leaves a trusted origin behind.
+  const [returning] = useState(() => Boolean(room) || owlbearStore.value.trustedOrigins.length > 0);
+  const [linkDefault] = useState(() => Boolean(room));
   const [copied, setCopied] = useState(false);
   const [formError, setFormError] = useState<{
     field: "room" | "extension";
@@ -49,16 +53,15 @@ export function OwlbearConnectForm() {
   const roomInputRef = useRef<HTMLInputElement>(null);
   const extensionInputRef = useRef<HTMLInputElement>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current !== undefined) clearTimeout(copyTimerRef.current);
-      if (focusTimerRef.current !== undefined) clearTimeout(focusTimerRef.current);
     };
   }, []);
 
-  const manifestUrl = extension.trim() || defaultManifestUrl();
+  const typedExtension = extension.trim();
+  const manifestUrl = extensionOrigin(typedExtension) ? typedExtension : defaultManifestUrl();
   const waiting = owlbearConnection.value.status === "connecting";
 
   const copyManifest = async () => {
@@ -72,135 +75,144 @@ export function OwlbearConnectForm() {
         setCopied(false);
       }, 2_000);
     } catch {
-      toast("Could not copy automatically — select the URL to copy it.");
+      toast("Could not copy automatically. Select the URL to copy it.");
     }
   };
 
+  const connect = () => {
+    const trimmedRoom = room.trim();
+    if (!owlbearRoomUrl(trimmedRoom)) {
+      setFormError({
+        field: "room",
+        message: "Paste an Owlbear Rodeo room link (https://www.owlbear.rodeo/room/…).",
+      });
+      roomInputRef.current?.focus();
+      return;
+    }
+    if (typedExtension && !extensionOrigin(typedExtension)) {
+      setFormError({
+        field: "extension",
+        message: "Enter an HTTPS address, or leave this blank for the usual one.",
+      });
+      extensionInputRef.current?.focus();
+      return;
+    }
+    setFormError(null);
+    try {
+      localStorage.setItem("malice-menagerie/owlbear-room", trimmedRoom);
+      localStorage.setItem("malice-menagerie/owlbear-extension", typedExtension);
+    } catch {
+      /* Remembering addresses is optional. */
+    }
+    connectFromSite(trimmedRoom, manifestUrl);
+  };
+
+  const errorFor = (field: "room" | "extension") =>
+    formError?.field === field ? (
+      <p id="owlbear-connect-error" class="owlbear-error" role="alert">
+        {formError.message}
+      </p>
+    ) : null;
+
   return (
-    <form
-      class="owlbear-connect"
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        const trimmedRoom = room.trim();
-        const trimmedExtension = extension.trim();
-        if (!owlbearRoomUrl(trimmedRoom)) {
-          setFormError({
-            field: "room",
-            message: "Paste an Owlbear Rodeo room link (https://www.owlbear.rodeo/room/…).",
-          });
-          roomInputRef.current?.focus();
-          return;
-        }
-        if (!extensionOrigin(trimmedExtension)) {
-          setFormError({
-            field: "extension",
-            message: "Enter the HTTPS address where your Malice extension is hosted.",
-          });
-          setSettingsOpen(true);
-          if (focusTimerRef.current !== undefined) clearTimeout(focusTimerRef.current);
-          focusTimerRef.current = setTimeout(() => {
-            focusTimerRef.current = undefined;
-            extensionInputRef.current?.focus();
-          }, 0);
-          return;
-        }
-        setFormError(null);
-        try {
-          localStorage.setItem("malice-menagerie/owlbear-room", trimmedRoom);
-          localStorage.setItem("malice-menagerie/owlbear-extension", trimmedExtension);
-        } catch {
-          /* Remembering addresses is optional. */
-        }
-        connectFromSite(trimmedRoom, trimmedExtension);
-      }}
-    >
-      <div class="owlbear-install">
-        <span class="owlbear-install-label">1. Install in Owlbear Rodeo</span>
-        <div class="owlbear-manifest-row">
-          <code class="owlbear-origin" title={manifestUrl}>
-            {manifestUrl}
-          </code>
-          <button
-            class="secondary compact-button"
-            type="button"
-            onClick={() => void copyManifest()}
-          >
-            {copied ? "Copied" : "Copy URL"}
-          </button>
-        </div>
-        <p class="owlbear-hint small">
-          In Owlbear Rodeo, open Extensions → Add Custom Extension, paste this URL, and enable it in
-          your room.
-        </p>
-      </div>
-      <label class="owlbear-field">
-        <span>2. Owlbear room link</span>
-        <input
-          ref={roomInputRef}
-          type="url"
-          required
-          value={room}
-          disabled={waiting}
-          spellcheck={false}
-          aria-invalid={formError?.field === "room" ? "true" : undefined}
-          aria-describedby={formError?.field === "room" ? "owlbear-connect-error" : undefined}
-          placeholder="https://www.owlbear.rodeo/room/…"
-          onInput={(event) => {
-            setRoom(event.currentTarget.value);
-            if (formError?.field === "room") setFormError(null);
-          }}
-        />
-      </label>
-      <details
-        class="owlbear-section"
-        {...disclosureDetails("owlbear-connection", settingsDefault)}
-      >
-        <summary>Connection settings</summary>
-        <label class="owlbear-field">
-          <span>Extension address</span>
-          <input
-            ref={extensionInputRef}
-            type="url"
-            required
-            value={extension}
-            disabled={waiting}
-            spellcheck={false}
-            aria-invalid={formError?.field === "extension" ? "true" : undefined}
-            aria-describedby={
-              formError?.field === "extension" ? "owlbear-connect-error" : undefined
-            }
-            placeholder={defaultManifestUrl()}
-            onInput={(event) => {
-              setExtension(event.currentTarget.value);
-              if (formError?.field === "extension") setFormError(null);
-            }}
-          />
-        </label>
-        <p class="owlbear-hint small">Use the manifest URL you installed in Owlbear Rodeo.</p>
-      </details>
-      {formError ? (
-        <p id="owlbear-connect-error" class="owlbear-error" role="alert">
-          {formError.message}
-        </p>
-      ) : null}
-      <div class="owlbear-actions">
-        <button class="primary" type="submit" disabled={waiting}>
-          {waiting ? "Connecting…" : "Connect to room"}
+    <div class="owlbear-connect">
+      {waiting ? (
+        <button
+          class="secondary owlbear-connect-cancel"
+          type="button"
+          onClick={() => void disconnectOwlbear()}
+        >
+          Cancel connecting
         </button>
-        {waiting ? (
-          <button class="secondary" type="button" onClick={() => void disconnectOwlbear()}>
-            Cancel
+      ) : returning ? null : (
+        <p class="settings-lede">
+          Send this encounter's tokens to your map, then keep Stamina, conditions and turns in sync.
+        </p>
+      )}
+      <details class="owlbear-step" {...disclosureDetails("owlbear-install", !returning)}>
+        <summary>Install the extension</summary>
+        <div class="owlbear-step-body">
+          <p class="settings-note">
+            In Owlbear Rodeo, open Extensions, choose Add Custom Extension and paste this address.
+            Then enable it in your room.
+          </p>
+          <div class="owlbear-manifest-row">
+            <code class="owlbear-origin" title={manifestUrl}>
+              {manifestUrl}
+            </code>
+            <button
+              class="secondary compact-button"
+              type="button"
+              onClick={() => void copyManifest()}
+            >
+              {copied ? "Copied" : "Copy URL"}
+            </button>
+          </div>
+        </div>
+      </details>
+      <section class="owlbear-step">
+        <h3>Connect from your room</h3>
+        <p class="settings-note">
+          Open the Malice extension in Owlbear Rodeo and press Connect. It opens Malice in a new
+          tab. Keep Malice and your room open while you play.
+        </p>
+      </section>
+      <details class="settings-fold" {...disclosureDetails("owlbear-room-link", linkDefault)}>
+        <summary>Use a room link instead</summary>
+        <form
+          class="settings-fold-body"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            connect();
+          }}
+        >
+          <label class="owlbear-field">
+            <span>Room link</span>
+            <input
+              ref={roomInputRef}
+              type="url"
+              required
+              value={room}
+              disabled={waiting}
+              spellcheck={false}
+              aria-invalid={formError?.field === "room" ? "true" : undefined}
+              aria-describedby={formError?.field === "room" ? "owlbear-connect-error" : undefined}
+              placeholder="https://www.owlbear.rodeo/room/…"
+              onInput={(event) => {
+                setRoom(event.currentTarget.value);
+                if (formError?.field === "room") setFormError(null);
+              }}
+            />
+          </label>
+          {errorFor("room")}
+          <label class="owlbear-field">
+            <span>
+              Extension address <small>Optional, if self-hosted</small>
+            </span>
+            <input
+              ref={extensionInputRef}
+              type="url"
+              value={extension}
+              disabled={waiting}
+              spellcheck={false}
+              aria-invalid={formError?.field === "extension" ? "true" : undefined}
+              aria-describedby={
+                formError?.field === "extension" ? "owlbear-connect-error" : undefined
+              }
+              placeholder={defaultManifestUrl()}
+              onInput={(event) => {
+                setExtension(event.currentTarget.value);
+                if (formError?.field === "extension") setFormError(null);
+              }}
+            />
+          </label>
+          {errorFor("extension")}
+          <button class="primary" type="submit" disabled={waiting}>
+            {waiting ? "Connecting…" : "Open room and connect"}
           </button>
-        ) : null}
-      </div>
-      <p class="owlbear-hint">
-        Opens your room in a new tab. Keep both tabs open; the connection can recover after a
-        refresh. The Malice extension must be enabled in that room.
-      </p>
-      <p class="owlbear-hint small">
-        Already playing in another room tab? You can still press Connect in its Malice extension.
-      </p>
-    </form>
+        </form>
+      </details>
+    </div>
   );
 }

@@ -29,8 +29,7 @@ function apply(theme: PageTheme): void {
 
 apply(pageTheme.value);
 
-export function togglePageTheme(): void {
-  const next: PageTheme = pageTheme.value === "night" ? "day" : "night";
+export function setPageTheme(next: PageTheme): void {
   pageTheme.value = next;
   apply(next);
   try {

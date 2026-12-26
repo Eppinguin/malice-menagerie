@@ -68,10 +68,11 @@ Run these checks with the updated app **and** extension in a real Owlbear room.
 The local browser test simulates the room and SDK; it does not test Owlbear's
 headers, iframe sandbox, login redirects, or bot protection.
 
-1. Enable the extension in a room. In Malice's **Settings → Integrations → Owlbear Rodeo**
-   panel, paste that room's link. Set **Connection settings → Extension address** to the manifest URL
+1. Enable the extension in a room. In Malice's **Settings → Owlbear Rodeo**
+   panel, open **Use a room link instead** and paste that room's link. Unless you
+   installed the official extension, set **Extension address** to the manifest URL
    installed in Owlbear, and set the extension's Malice address to the app host.
-2. Press **Connect to room** in Malice. One room tab should open and stay open.
+2. Press **Open room and connect** in Malice. One room tab should open and stay open.
    Once it finishes loading, Malice must show **Synchronized**. No temporary
    Malice tab should appear and the extension popover need not be opened.
 3. Refresh Malice. With both tabs open, it should synchronize again automatically
@@ -344,7 +345,7 @@ Marked!'s library for context-menu controls, with emoji/duration variants if des
 
 ## Diagnostics to capture on failure
 
-- Malice **Settings → Integrations → Owlbear Rodeo → Advanced settings → Show connection log**.
+- Malice **Settings → Owlbear Rodeo → Pairing and log**.
 - Popover status detail and any error box.
 - Browser console for both the Malice window and the extension background.
 - Owlbear scene / room metadata and broadcast channels for:

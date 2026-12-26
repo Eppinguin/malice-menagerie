@@ -55,6 +55,8 @@ export interface PendingPairingApproval {
     Null until a companion that reports them has done so. */
 export const owlbearTurnTokens = signal<{ sceneId: string; tokens: TurnToken[] } | null>(null);
 export const owlbearPanelOpen = signal(false);
+/** Which page of Settings is showing. Owlbear lives one step in from the first page. */
+export const settingsPage = signal<"home" | "owlbear">("home");
 export const owlbearBusy = signal(false);
 export const owlbearUnresolved = signal<UnresolvedStatblock[]>([]);
 export const owlbearSelectedInstanceId = signal<string | null>(initialStore.lastSelectedInstanceId);
@@ -272,11 +274,14 @@ export function clearUnresolvedStatblocks(): void {
   owlbearUnresolved.value = [];
 }
 
+/** Opens Settings straight on the Owlbear page: every caller has Owlbear business. */
 export function openOwlbearPanel(): void {
+  settingsPage.value = "owlbear";
   owlbearPanelOpen.value = true;
 }
 
 export function toggleOwlbearPanel(): void {
+  if (!owlbearPanelOpen.peek()) settingsPage.value = "home";
   owlbearPanelOpen.value = !owlbearPanelOpen.value;
 }
 

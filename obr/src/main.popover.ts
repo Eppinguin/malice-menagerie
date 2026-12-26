@@ -418,7 +418,7 @@ function startPairing(): void {
     setError(
       `This browser could not start the extension worker${
         workerError ? ` (${workerError})` : ""
-      }, so Connect from this panel is unavailable. Connect from Malice’s Settings → Integrations → Owlbear Rodeo panel instead, or use a browser with SharedWorker support.`,
+      }, so Connect from this panel is unavailable. Connect from Malice’s Settings → Owlbear Rodeo panel instead, or use a browser with SharedWorker support.`,
     );
     return;
   }

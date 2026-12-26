@@ -26,7 +26,7 @@ app's address before background startup. This preserves three distinct origins
 and avoids a same-origin false positive. HTTPS routing also avoids mixed-content
 and local-network blocking when a simulated HTTPS room embeds localhost assets.
 
-Exercise **Settings → Integrations → Owlbear Rodeo → Connect to room** in the real app with those addresses.
+Exercise **Settings → Owlbear Rodeo → Use a room link instead** in the real app with those addresses.
 Check that only the app and room tabs exist, then refresh each in turn. Require
 a new **Paired** log entry and **Synchronized**, not just a stale status label.
 Disconnect and refresh again to verify it stays disconnected. This passed in
@@ -88,7 +88,7 @@ tab needs the real app:
    press **Connect**.
 3. Expected: the pairing tab closes itself, the tab you already had open shows
    **Send tokens** / **Synced** in the top bar (and **Synchronized.** in
-   Settings → Integrations → Owlbear Rodeo), and its log
+   Settings → Owlbear Rodeo), and its log
    (`localStorage["steel-table-owlbear-v1"].log`) contains
    `Adopted a connection handed off from another Malice Menagerie tab.`
    If the browser blocks `window.close()`, the pairing tab instead shows

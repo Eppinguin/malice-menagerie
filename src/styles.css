@@ -8677,8 +8677,7 @@ body.dragging-encounter-entry .monster-library::before {
 
 /* ==========================================================================
    Owlbear Rodeo companion
-   Optional integrations live inside general Settings. Connection controls
-   expand on demand; only active connections earn a running-head status.
+   Connection controls have their own page inside Settings; only active connections earn a running-head status.
    ========================================================================== */
 .app-settings {
   min-height: 40px;
@@ -9025,99 +9024,375 @@ body.dragging-encounter-entry .monster-library::before {
   color: var(--ink);
   font-weight: 700;
 }
-.app-settings-body {
-  padding: 18px;
-  overflow: auto;
+/* Settings: one ruled page of choices, with Owlbear Rodeo one step in. */
+#app-settings-panel:focus {
+  outline: none;
 }
-.app-settings-theme {
+.settings-head {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.settings-head h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.settings-head .icon-button {
+  width: 32px;
+  height: 32px;
+  margin-block: -4px;
+}
+.settings-head .icon-button:focus-visible {
+  outline-offset: -2px;
+}
+.settings-head .icon-button:first-child {
+  margin-left: -8px;
+}
+.settings-head .icon-button:first-child .icon {
+  width: 18px;
+  height: 18px;
+}
+.settings-head .icon-button:last-child {
+  margin-right: -8px;
+}
+.settings-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px 18px 18px;
+  --turn-from: -14px;
+}
+.settings-body.turned {
+  animation: settings-turn 0.2s var(--ease-out);
+}
+.settings-body-owlbear {
+  --turn-from: 14px;
+}
+@keyframes settings-turn {
+  from {
+    opacity: 0.4;
+    transform: translateX(var(--turn-from));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-body.turned {
+    animation: none;
+  }
+}
+.settings-body h3 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.25;
+}
+.settings-page-choice {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  min-height: 40px;
-  cursor: pointer;
+  gap: 16px;
 }
-.app-settings-theme input {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 auto;
-  margin: 0;
-  padding: 0;
-  accent-color: var(--pen);
-}
-.app-settings-integrations {
-  margin-top: 18px;
-  padding-top: 18px;
+.settings-section {
+  margin-top: 16px;
+  padding-top: 16px;
   border-top: 1px solid var(--rule);
 }
-.app-settings-integrations h3 {
-  margin: 0 0 8px;
-  font-size: 16px;
-}
-.app-settings-integration > summary {
-  padding-block: 10px;
-  cursor: pointer;
-}
-.owlbear-panel-body {
-  padding-top: 12px;
-  display: grid;
-  align-content: start;
-  gap: 18px;
-}
-.owlbear-scene {
-  display: grid;
-  gap: 4px;
-}
-.owlbear-connect,
-.owlbear-field {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
-.owlbear-connect {
-  gap: 12px;
-}
-.owlbear-field > span {
-  font-weight: 700;
-  font-size: 13.5px;
-}
-.owlbear-field input {
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-}
-.owlbear-row {
+.settings-section-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  font-size: 12.5px;
 }
-.owlbear-row > span {
+.settings-lede {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+.settings-note {
+  margin: 0;
   color: var(--ink-3);
-  font-family: var(--font-tab);
-  font-size: 10.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 13.5px;
+  line-height: 1.4;
 }
-.owlbear-row strong {
-  display: inline-flex;
-  align-items: baseline;
+.settings-section > h3 + .settings-note,
+.settings-section-head + .settings-note {
+  margin-top: 4px;
+}
+.settings-count {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 4px;
+  padding: 3px 5px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1;
+  text-align: center;
+}
+.settings-rows,
+.settings-list,
+.owlbear-unresolved-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.settings-rows {
+  margin-top: 8px;
+}
+/* A whole row is the control, bled to the panel's edge like the tools in About. */
+.settings-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: calc(100% + 16px);
+  min-height: 44px;
+  margin-inline: -8px;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.settings-row > .icon {
+  margin-top: 2px;
+  color: var(--ink-2);
+}
+.settings-row:hover:not(:disabled) {
+  background: var(--tint);
+}
+.settings-row:active:not(:disabled) {
+  background: var(--rule);
+}
+.settings-row:focus-visible {
+  outline-offset: -2px;
+}
+.settings-row:disabled,
+.settings-row:disabled > .icon {
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+.settings-row-text {
+  flex: 1 1 auto;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.settings-row-text strong {
+  font-size: 14.5px;
+  line-height: 1.3;
+}
+.settings-row-text > span {
+  color: var(--ink-3);
+  font-size: 13.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.settings-owlbear-row {
+  align-items: center;
+  margin-top: 4px;
+}
+.settings-row > .settings-row-caret {
+  margin-top: 0;
+  transform: rotate(-90deg);
+}
+/* The link's state, as the book's own box: empty, then inked in by the pen. */
+.settings-link-mark {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  margin-inline: 2px;
+  border: 1.5px solid var(--rule-strong);
+  border-radius: 50%;
+}
+.settings-link-mark.connected,
+.settings-link-mark.synchronizing {
+  border-color: var(--pen);
+  background: var(--pen);
+}
+.settings-link-mark.connecting {
+  border-color: var(--pen);
+}
+.settings-link-mark.error {
+  border-color: var(--ink);
+  background: linear-gradient(135deg, transparent 44%, var(--ink) 44% 56%, transparent 56%);
+}
+.settings-link-mark.connecting,
+.settings-link-mark.synchronizing {
+  animation: owlbear-pulse 1.1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-link-mark {
+    animation: none !important;
+  }
+}
+.settings-toggle {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 8px;
+  cursor: pointer;
+}
+.settings-section > h3 + .settings-toggle {
+  margin-top: 4px;
+}
+.settings-section > .settings-toggle:last-child {
+  padding-bottom: 0;
+}
+/* A printed box the Director ticks in pen. */
+.settings-toggle input {
+  appearance: none;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid var(--ink-2);
+  cursor: pointer;
+}
+.settings-toggle input::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background: var(--pen);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 13 5 6L21 4'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 0.18s var(--ease-out);
+}
+.settings-toggle input:checked::before {
+  clip-path: inset(0);
+}
+.settings-toggle input:focus-visible {
+  outline: 2px solid var(--pen);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .settings-toggle input::before {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-toggle input::before {
+    transition: none;
+  }
+}
+.settings-list {
+  margin-top: 6px;
+}
+.settings-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 34px;
+  padding-block: 4px;
+  font-size: 14.5px;
+  line-height: 1.35;
+}
+.settings-list li + li {
+  border-top: 1px solid var(--rule);
+}
+.settings-list li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.settings-list .text-button {
+  flex: 0 0 auto;
+}
+.settings-body .text-button:disabled {
+  color: var(--ink-3);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+/* Folds share the rules fold's caret. */
+.settings-fold {
+  margin-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+.settings-fold > summary,
+.owlbear-step > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 700;
+}
+.settings-fold > summary {
+  min-height: 44px;
+  margin-bottom: -10px;
+  color: var(--ink-2);
+  font-size: 14.5px;
+}
+.settings-fold[open] > summary {
+  margin-bottom: 0;
+}
+.settings-fold > summary::-webkit-details-marker,
+.owlbear-step > summary::-webkit-details-marker {
+  display: none;
+}
+.settings-fold > summary::after,
+.owlbear-step > summary::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  margin: 0 5px 0 auto;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.16s var(--ease-out);
+}
+.settings-fold[open] > summary::after,
+.owlbear-step[open] > summary::after {
+  transform: translateY(-2px) rotate(45deg);
+}
+.settings-fold > summary:hover {
+  color: var(--ink);
+}
+.settings-fold-body {
+  display: grid;
+  gap: 12px;
+}
+
+/* Owlbear page */
+.owlbear-state {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  font-weight: 600;
-  text-align: right;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 72%;
+  margin: 0 0 12px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.4;
 }
-.owlbear-scene-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.owlbear-state:empty {
+  display: none;
 }
-.owlbear-scene-rename {
-  flex-shrink: 0;
-  font-size: 11px;
+.owlbear-send {
+  display: grid;
+  gap: 12px;
+}
+.owlbear-scene-name {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+/* Centred on the name's first line, however far the name wraps. */
+.owlbear-scene-name .icon-button {
+  margin-block: -2px;
+}
+.owlbear-scene-name h3 {
+  min-width: 0;
+  font-size: 21px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 .owlbear-scene-edit {
   display: flex;
@@ -9127,20 +9402,116 @@ body.dragging-encounter-entry .monster-library::before {
 .owlbear-scene-edit input {
   flex: 1 1 auto;
   min-width: 0;
-  padding: 4px 8px;
-  font-size: 12.5px;
 }
-.owlbear-install {
+.owlbear-send-actions {
   display: grid;
-  gap: 6px;
-  padding: 10px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--tint);
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
-.owlbear-install-label {
-  font-weight: 700;
+.owlbear-send-actions .primary {
+  grid-column: 1 / -1;
+  min-height: 44px;
+}
+.owlbear-progress {
+  margin: 0;
+  color: var(--pen);
+  font-size: 14.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.owlbear-dice-trouble {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
   font-size: 13.5px;
+}
+.owlbear-dice-trouble > span {
+  flex: 1 1 auto;
+}
+.owlbear-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.owlbear-facts dt {
+  font-weight: 700;
+}
+.owlbear-facts dd {
+  margin: 0;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.owlbear-detail-group h4 {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.3;
+}
+.owlbear-disconnect {
+  margin: 12px 0 0 -4px;
+}
+/* Connecting really is two steps in order, so the steps are numbered. */
+.owlbear-connect {
+  display: grid;
+  counter-reset: owlbear-step;
+}
+.owlbear-step {
+  counter-increment: owlbear-step;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+.owlbear-connect > .owlbear-step:first-child {
+  margin-top: 4px;
+}
+.owlbear-error + .owlbear-connect {
+  margin-top: 12px;
+}
+.owlbear-step > summary,
+.owlbear-step > h3 {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.owlbear-step > summary::before,
+.owlbear-step > h3::before {
+  content: counter(owlbear-step) ".";
+  font-variant-numeric: lining-nums;
+}
+.owlbear-step > h3::before {
+  margin-right: 10px;
+}
+.owlbear-step-body {
+  display: grid;
+  gap: 10px;
+}
+.owlbear-step > .settings-note {
+  margin-top: 8px;
+}
+.owlbear-step-body {
+  padding-top: 8px;
+}
+.owlbear-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.owlbear-field > span {
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.owlbear-field small {
+  color: var(--ink-3);
+  font-size: 13.5px;
+  font-weight: 400;
+}
+.owlbear-field input[aria-invalid="true"] {
+  border-color: var(--down);
 }
 .owlbear-manifest-row {
   display: flex;
@@ -9154,7 +9525,7 @@ body.dragging-encounter-entry .monster-library::before {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 5px 7px;
+  padding: 7px 8px;
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   background: var(--field);
@@ -9162,160 +9533,80 @@ body.dragging-encounter-entry .monster-library::before {
 }
 .owlbear-origin {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-}
-.owlbear-hint {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 14px;
-  line-height: 1.45;
-}
-.owlbear-hint.small {
-  font-size: 13px;
-  color: var(--ink-3);
-}
-.owlbear-progress {
-  margin: 0;
-  font-family: var(--font-tab);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--pen);
+  font-size: 12px;
 }
 .owlbear-error {
   margin: 0;
   padding: 8px 10px;
-  border: 1px solid var(--rule-strong);
-  border-left: 3px solid var(--down);
+  border: 1px solid var(--down);
+  border-radius: var(--radius);
   background: var(--tint);
   color: var(--ink);
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 600;
   line-height: 1.4;
 }
 .owlbear-approval {
   display: grid;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--rule-strong);
-  border-left: 3px solid var(--pen);
+  gap: 10px;
+  margin-bottom: 4px;
+  padding: 14px;
+  border: 1px solid var(--pen);
   border-radius: var(--radius);
-  background: var(--tint);
+  background: var(--pen-wash);
 }
 .owlbear-approval p {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
+}
+.owlbear-approval .owlbear-origin {
+  overflow-wrap: anywhere;
 }
 .owlbear-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 .owlbear-actions button {
   flex: 1 1 auto;
 }
-.owlbear-section {
-  display: grid;
-  gap: 6px;
-  padding-top: 10px;
-  border-top: 1px solid var(--rule);
-}
-.owlbear-section > summary {
-  padding-block: 6px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.owlbear-section[open] > summary {
-  margin-bottom: 10px;
-}
-.owlbear-section h3,
-.owlbear-section h4,
-.owlbear-section h5 {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-family: var(--font-serif);
-  font-size: 14px;
-  color: var(--ink-2);
-}
-.owlbear-section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-}
-.owlbear-section h3 span {
-  display: grid;
-  place-items: center;
-  min-width: 17px;
-  height: 15px;
-  padding: 0 4px;
-  border-radius: 8px;
-  background: var(--tint);
-  color: var(--ink-2);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-.owlbear-unresolved-list,
-.owlbear-orphans,
-.owlbear-origins {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
 .owlbear-unresolved {
   display: grid;
-  gap: 5px;
-  padding: 8px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--tint);
+  gap: 8px;
+  padding-block: 12px;
+}
+.owlbear-unresolved + .owlbear-unresolved {
+  border-top: 1px solid var(--rule);
+}
+.owlbear-unresolved:last-child {
+  padding-bottom: 0;
 }
 .owlbear-unresolved-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 14.5px;
 }
 .owlbear-unresolved-head span {
   color: var(--ink-3);
-  font-size: 11px;
+  font-size: 13.5px;
 }
 .owlbear-search {
-  padding: 6px 8px;
-  font-size: 12px;
+  font-size: 14px;
 }
 .owlbear-candidates {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 6px;
 }
-.owlbear-orphans li,
-.owlbear-origins li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 12px;
-}
-.owlbear-toggle {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 12.5px;
-  cursor: pointer;
-}
-.owlbear-toggle input {
-  width: auto;
-  margin-top: 2px;
+.owlbear-candidates small {
+  color: var(--ink-3);
+  font-size: 13.5px;
 }
 .owlbear-log {
-  margin: 0;
+  margin: 6px 0 0;
   max-height: 170px;
   overflow: auto;
   padding: 8px;
@@ -9323,9 +9614,40 @@ body.dragging-encounter-entry .monster-library::before {
   background: var(--field);
   color: var(--ink-2);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.5;
   white-space: pre-wrap;
+}
+@media (pointer: coarse) {
+  .settings-head .icon-button,
+  .settings-body .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+  .settings-head .icon-button {
+    margin-block: -10px;
+  }
+  .settings-body .owlbear-scene-name .icon-button {
+    margin-block: -10px;
+  }
+  .settings-section-head .text-button {
+    margin-block: -12px;
+  }
+  .settings-list li {
+    padding-block: 0;
+  }
+  .settings-list li > span {
+    padding-block: 6px;
+  }
+  .settings-body .lens-switch button,
+  .settings-body .primary,
+  .settings-body .secondary,
+  .settings-body summary,
+  .settings-body input:not([type="checkbox"]),
+  .settings-body .text-button,
+  .settings-toggle {
+    min-height: 44px;
+  }
 }
 /* Map tools share the Stamina row when wide, and wrap right-aligned when narrow. */
 .owlbear-token-actions {
@@ -10949,35 +11271,6 @@ body.studio-open {
 }
 
 .malice-empty-bar button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.app-settings-data {
-  margin-top: 18px;
-  padding-top: 18px;
-  border-top: 1px solid var(--rule);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.app-settings-data h3 {
-  margin: 0;
-  font-family: var(--font-head);
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.app-settings-data-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.app-settings-data-actions button {
   display: inline-flex;
   align-items: center;
   gap: 5px;

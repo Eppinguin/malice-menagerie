@@ -80,6 +80,7 @@ import {
   setPersistIntegration,
   setStatus,
   syncLinkedInstancesCount,
+  settingsPage,
   toggleOwlbearPanel,
   trustOrigin,
   type OwlbearConnectionState,
@@ -293,7 +294,7 @@ function handleWindowMessage(event: MessageEvent<unknown>): void {
     }, APPROVAL_TIMEOUT_MS);
     pendingApprovalEntry = { hello: event.data, origin, port, timer };
     owlbearPendingApproval.value = { origin };
-    owlbearPanelOpen.value = true;
+    openOwlbearPanel();
     setConnection({
       status: "connecting",
       detail: `Confirm pairing from ${origin} in Settings.`,
@@ -721,7 +722,7 @@ export async function sendToOwlbear(
 ): Promise<void> {
   const active = connection;
   if (!active || owlbearConnection.value.status !== "connected") {
-    owlbearPanelOpen.value = true;
+    openOwlbearPanel();
     toast("Connect Malice Menagerie to Owlbear first.");
     return;
   }
@@ -1548,6 +1549,7 @@ export {
   restartReattachableMappings,
   setInverseSelection,
   setManualStatblock,
+  settingsPage,
   toggleOwlbearPanel,
   type OwlbearConnectionState,
   type PendingPairingApproval,
