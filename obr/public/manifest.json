@@ -1,6 +1,6 @@
 {
   "name": "Malice Menagerie",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "manifest_version": 1,
   "author": "Malice Menagerie",
   "description": "Send a Malice Menagerie encounter to this Owlbear scene and keep Stamina in sync.",

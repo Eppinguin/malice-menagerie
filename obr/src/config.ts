@@ -2,7 +2,7 @@
  * Extension-local constants. The wire contract lives in `shared/obr/protocol.ts`;
  * this file only covers the extension host.
  */
-export const EXTENSION_VERSION = "0.2.0";
+export const EXTENSION_VERSION = "0.3.0";
 export const OFFICIAL_MALICE_URL = "https://malice-menagerie.pages.dev";
 
 /**

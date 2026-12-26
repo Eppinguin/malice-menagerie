@@ -94,7 +94,7 @@ import {
   type PendingPairingApproval,
 } from "./state.ts";
 
-const APP_VERSION = "0.2.0";
+const APP_VERSION = "0.3.0";
 const IMPORT_TIMEOUT_MS = 120_000;
 const STATE_TIMEOUT_MS = 15_000;
 
