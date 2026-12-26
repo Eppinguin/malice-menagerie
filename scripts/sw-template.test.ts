@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createContext, runInContext } from "node:vm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 /**
  * The service worker is hand-written (not a module), so exercise its lifecycle
@@ -115,6 +115,8 @@ function harness(options: {
     URL,
     Request,
     Response,
+    setTimeout: (run: () => void, delay: number) => setTimeout(run, delay),
+    clearTimeout: (timer: ReturnType<typeof setTimeout>) => clearTimeout(timer),
   });
   const source = TEMPLATE.replace("__VERSION__", "test").replace(
     "__PRECACHE__",
@@ -290,7 +292,39 @@ describe("service worker fetch", () => {
     expect(await (await sw.fetch("/obr-guide", "navigate"))?.text()).toBe(BUILD_RESPONSE);
   });
 
-  it("serves navigation and data from the active build during an update", async () => {
+  it("opens the current version when online, though an old tab holds the update back", async () => {
+    let online = true;
+    const sw = harness({
+      fetchImpl: async (request) => {
+        if (typeof request === "string") return new Response(BUILD_RESPONSE);
+        if (!online) throw new Error("offline");
+        return new Response("deployed shell");
+      },
+    });
+    await sw.install();
+    for (const path of ["/", "/?encounter=1", "/encounter"])
+      expect(await (await sw.fetch(path, "navigate"))?.text()).toBe("deployed shell");
+    online = false;
+    expect(await (await sw.fetch("/", "navigate"))?.text()).toBe(BUILD_RESPONSE);
+  });
+
+  it.each([
+    ["never answers", () => new Promise<Response>(() => {})],
+    ["is failing", async () => new Response("down", { status: 503 })],
+  ])("opens the offline copy when the server %s", async (_state, answer) => {
+    const sw = harness({
+      fetchImpl: (request) =>
+        typeof request === "string" ? Promise.resolve(new Response(BUILD_RESPONSE)) : answer(),
+    });
+    await sw.install();
+    vi.useFakeTimers();
+    const opening = sw.fetch("/", "navigate");
+    await vi.advanceTimersByTimeAsync(2_000);
+    vi.useRealTimers();
+    expect(await (await opening)?.text()).toBe(BUILD_RESPONSE);
+  });
+
+  it("keeps data on the active build during an update", async () => {
     const dataPath = "/assets/compendium-current/index.json";
     const futurePath = "/assets/compendium-next/index.json";
     const sw = harness({
@@ -304,7 +338,6 @@ describe("service worker fetch", () => {
     next?.set(futurePath, new Response("next data"));
     await sw.install();
 
-    expect(await (await sw.fetch("/?encounter=1", "navigate"))?.text()).toBe(BUILD_RESPONSE);
     expect(await (await sw.fetch(dataPath))?.text()).toBe(BUILD_RESPONSE);
     expect(sw.fetch(futurePath)).toBeUndefined();
     expect(sw.fetch("/data/index.json")).toBeUndefined();

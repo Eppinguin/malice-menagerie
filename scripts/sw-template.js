@@ -9,6 +9,8 @@ const VERSION = "__VERSION__";
 const PRECACHE = __PRECACHE__;
 const CACHE_PREFIX = "malice-menagerie-";
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
+/** How long opening Malice waits for the current version before using the offline copy. */
+const SHELL_TIMEOUT_MS = 2000;
 const PRECACHE_URLS = new Set(PRECACHE.map(({ url }) => new URL(url, self.location.origin).href));
 
 self.addEventListener("install", (event) => {
@@ -53,6 +55,21 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+/**
+ * The current app shell, or undefined when offline or slow. Without this, one
+ * open tab keeps every new or reloaded tab on the old build, which then can't
+ * talk to an Owlbear extension that has already updated.
+ */
+async function currentShell(request) {
+  let timer;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(resolve, SHELL_TIMEOUT_MS);
+  });
+  const response = await Promise.race([fetch(request).catch(() => undefined), timeout]);
+  clearTimeout(timer);
+  return response?.ok ? response : undefined;
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
@@ -70,12 +87,18 @@ self.addEventListener("fetch", (event) => {
   // Match static assets first even when opened as documents. The app's
   // extensionless routes share the root shell, and /index.html is its alias.
   let cacheKey = url.href;
-  if (!PRECACHE_URLS.has(cacheKey)) {
+  let shell = false;
+  const root = new URL("/", self.location.origin).href;
+  if (request.mode === "navigate" && url.origin + url.pathname === root) {
+    cacheKey = "/";
+    shell = true;
+  } else if (!PRECACHE_URLS.has(cacheKey)) {
     const appRoute =
       url.pathname === "/index.html" ||
       (!/^\/(?:assets|data)(?:\/|$)/.test(url.pathname) && !/\.[^/]+\/?$/.test(url.pathname));
     if (request.mode !== "navigate" || !appRoute) return;
     cacheKey = "/";
+    shell = true;
   }
 
   // Scope reads to this build, even while a newer worker is precaching.
@@ -83,6 +106,8 @@ self.addEventListener("fetch", (event) => {
   const matchOptions = { cacheName: CACHE_NAME, ignoreVary: true };
   event.respondWith(
     (async () => {
+      const current = shell ? await currentShell(request) : undefined;
+      if (current) return current;
       const cached = await caches.match(cacheKey, matchOptions).catch(() => undefined);
       // A miss can still work online. Network bytes may be from another build,
       // so keep them out of the verified precache.
