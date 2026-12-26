@@ -37,13 +37,13 @@ import {
   undoStep,
   turnTally,
 } from "../store.ts";
-import { sourceSnapshot } from "../data.ts";
 import type { ComponentType } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { installPhoneScroll } from "../lib/phoneScroll.ts";
 import { difficultyFor, partyMath } from "../lib/rules.ts";
 import { fmt } from "../lib/text.ts";
 import type { SectionName } from "../types.ts";
+import { AboutButton, AboutPanel, Colophon } from "./About.tsx";
 import { BuilderView } from "./builder/BuilderView.tsx";
 import { CombatView } from "./combat/CombatView.tsx";
 import { EdgeMenu } from "./combat/EdgeMenu.tsx";
@@ -300,6 +300,7 @@ function Sidebar() {
         <EncounterSwitcher />
       )}
       <div class="spine-foot">
+        <AboutButton collapsed={collapsed} />
         <AppSettingsButton collapsed={collapsed} />
         <button
           class="spine-button sidebar-collapse"
@@ -336,6 +337,7 @@ function MobileNav() {
           <EncounterSwitcher onNavigate={close} />
         )}
         <div class="spine-foot">
+          <AboutButton onOpen={close} />
           <AppSettingsButton onOpen={close} />
         </div>
       </aside>
@@ -537,25 +539,6 @@ function Topbar() {
   );
 }
 
-/** The colophon's backlist: sibling tools for other tables. */
-const BACKLIST = [
-  {
-    title: "RED//OPS",
-    blurb: "NPC generator and encounter tracker for Cyberpunk RED",
-    href: "https://red-ops.pages.dev",
-  },
-  {
-    title: "Legend Ledger",
-    blurb: "Character sheet and play companion for Legend in the Mist",
-    href: "https://legend-ledger.pages.dev",
-  },
-  {
-    title: "Daggerheart Toolkit",
-    blurb: "Obsidian plugin for Daggerheart statblocks, encounters and Fear",
-    href: "https://github.com/Eppinguin/obsidian-daggerheart-toolkit",
-  },
-];
-
 export function App() {
   const view = activeView();
   const activeNegId = state.value.activeNegotiationId;
@@ -694,94 +677,11 @@ export function App() {
             <BuilderView active={view === "builder"} />
             <CombatView active={view === "combat"} />
             <NegotiationView active={view === "talk"} />
-            <footer class="colophon">
-              <section class="backlist" aria-labelledby="backlist-title">
-                <h2 id="backlist-title">More tools for the table</h2>
-                <ul>
-                  {BACKLIST.map((entry) => (
-                    <li key={entry.href}>
-                      <a href={entry.href} target="_blank" rel="noreferrer">
-                        <strong>{entry.title}</strong>
-                        <span>{entry.blurb}</span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-              <p class="imprint">
-                Malice Menagerie <span aria-hidden="true">·</span> AGPL-3.0{" "}
-                <span aria-hidden="true">·</span>{" "}
-                <a
-                  class="rule-link"
-                  href="https://github.com/Eppinguin/malice-menagerie"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Source on GitHub
-                </a>
-              </p>
-              <p>
-                Malice Menagerie is an independent product published under the{" "}
-                <a
-                  class="rule-link"
-                  href="https://www.mcdmproductions.com/draw-steel-creator-license"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <span class="trademark">DRAW STEEL</span> Creator License
-                </a>{" "}
-                and is not affiliated with MCDM&nbsp;Productions,&nbsp;LLC.
-              </p>
-              <p>
-                <a class="rule-link" href="https://drawsteel.com" target="_blank" rel="noreferrer">
-                  <span class="trademark">DRAW STEEL</span>
-                </a>{" "}
-                © 2026 MCDM&nbsp;Productions,&nbsp;LLC.
-              </p>
-              <p>
-                Game data is bundled from{" "}
-                <a
-                  class="rule-link"
-                  href="https://github.com/SteelCompendium/data-unified"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  SteelCompendium/data-unified
-                </a>
-                {sourceSnapshot.value
-                  ? ` (snapshot ${sourceSnapshot.value.generatedAt.slice(0, 10)})`
-                  : ""}
-                . Draw Steel Glyphs font © 2025 MCDM&nbsp;Productions, licensed under{" "}
-                <a
-                  class="rule-link"
-                  href="https://creativecommons.org/licenses/by-sa/4.0/"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  CC&nbsp;BY-SA&nbsp;4.0
-                </a>
-                .
-              </p>
-              <p class="compat-badge">
-                <a
-                  href="https://www.mcdmproductions.com/draw-steel-creator-license"
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="Powered by Draw Steel — Draw Steel Creator License"
-                >
-                  <img
-                    src="/powered-by-draw-steel.webp"
-                    alt=""
-                    width="1626"
-                    height="318"
-                    loading="lazy"
-                  />
-                </a>
-              </p>
-            </footer>
+            <Colophon />
           </div>
         </main>
         <AppSettingsPanel />
+        <AboutPanel />
       </div>
       <QuickAddDrawer />
       <PreviewDrawer />

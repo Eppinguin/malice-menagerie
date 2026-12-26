@@ -348,6 +348,16 @@ footer {
   padding-top: 12px;
   border-top: 1px solid var(--rule);
 }
+footer p {
+  margin: 0;
+  line-height: 1.45;
+}
+footer p + p {
+  margin-top: 6px;
+}
+footer a {
+  color: inherit;
+}
 [hidden] {
   display: none !important;
 }

@@ -71,3 +71,11 @@ pnpm sync:data:force  # regenerate even when upstream has not moved
 ```
 
 The job pushes with `GITHUB_TOKEN`, so `main` must allow that push (or use a PR-based flow instead). A token push does not trigger other Actions workflows, but Cloudflare Pages' Git integration still deploys the commit.
+
+## License and credits
+
+Malice Menagerie is an independent product published under the [DRAW STEEL Creator License](https://www.mcdmproductions.com/draw-steel-creator-license) and is not affiliated with MCDM Productions, LLC.
+
+DRAW STEEL © 2026 MCDM Productions, LLC.
+
+The code is licensed under [AGPL-3.0](LICENSE). Game data comes from [SteelCompendium/data-unified](https://github.com/SteelCompendium/data-unified). The Draw Steel Glyphs font is © 2025 MCDM Productions, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
