@@ -77,7 +77,21 @@ Serve the harness build over HTTP/HTTPS (`bridge-worker.js` is resolved relative
 4. The fake Malice window opens; the popover must report **Connected to
    Malice Menagerie**.
 
+### Automatic link
+
+`shared/obr/autoLink.ts` describes the channel. It needs the app and extension on
+one HTTPS origin, embedded in a page on another site, and Chrome's
+`storage-access` permission. Automation can grant that with the DevTools command
+`Browser.setPermission`, so a scripted pass says nothing about the real prompt.
+Serve `dist`, route a test Owlbear room to `src/harness/real-sdk-room.html`, and
+require: one press links an open tab with no tab opened or closed; a reload of
+either side links again without a click; the link follows the tab in use and
+survives closing it; **Disconnect** lasts across a room reload.
+
 ### Existing-tab hand-off
+
+This is the fallback for browsers without the automatic link, and for a custom
+Malice address.
 
 The harness fake Malice is a single window, so the hand-off to an already-open
 tab needs the real app:

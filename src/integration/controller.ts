@@ -18,13 +18,17 @@ import {
 import { createOutboundSync, type ActiveConnection } from "./outboundSync.ts";
 import { allowsPairing, requiresPairingApproval } from "./pairing.ts";
 import { statblockKey } from "./statblocks.ts";
+import { AUTO_LINK_CHANNEL, type BridgePort } from "../../shared/obr/autoLink.ts";
+import { createTabLink } from "./tabLink.ts";
 import { openPairingRelay, type PairingRelay } from "./pairingRelay.ts";
 import {
   CONNECT_QUERY_PARAM,
   CONNECT_QUERY_VALUE,
+  HELLO_MESSAGE_TYPE,
   LIMITS,
   PAIRING_ORIGIN_PARAM,
   PAIRING_TOKEN_PARAM,
+  PROTOCOL_NAME,
   PROTOCOL_VERSION,
   isHelloMessage,
   isReadyRequestMessage,
@@ -56,6 +60,7 @@ import {
   defeatedMappings,
   findMapping,
   flushPendingLogSave,
+  followOtherTabs,
   log,
   notifyOwlbearSelection,
   openOwlbearPanel,
@@ -65,6 +70,8 @@ import {
   owlbearLog,
   owlbearPanelOpen,
   owlbearPendingApproval,
+  owlbearLinksItself,
+  owlbearRooms,
   owlbearTurnTokens,
   owlbearSelectedInstanceId,
   owlbearSelectionPulse,
@@ -110,6 +117,7 @@ setPersistIntegration(!initialPairing.awaiting);
 
 let connection: ActiveConnection | null = null;
 let relay: PairingRelay | null = null;
+let tabLink: ReturnType<typeof createTabLink> | null = null;
 let siteLink: ReturnType<typeof createSiteLink> | null = null;
 let sessionLease: ReturnType<typeof openSessionLease> | null = null;
 let initialized = false;
@@ -122,6 +130,8 @@ let pendingApprovalEntry: {
   port: MessagePort;
   timer: ReturnType<typeof setTimeout>;
 } | null = null;
+/** Longest the tab in use waits for another tab to finish sending. */
+const SETTLE_MS = 5_000;
 const APPROVAL_TIMEOUT_MS = 28_000;
 let connectRetryTimer: ReturnType<typeof setTimeout> | undefined;
 let syncRetryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -433,10 +443,11 @@ function handleTransportClosed(status: "disconnected" | "lost", detail?: string)
     progress: null,
     ...(status === "disconnected" ? { lastError: null } : {}),
   });
+  tabLink?.closed();
   if (detail) log(`Extension ${status === "lost" ? "connection lost" : "disconnected"}: ${detail}`);
 }
 
-function adoptConnectionPort(hello: HelloMessage, origin: string, port: MessagePort): void {
+function adoptConnectionPort(hello: HelloMessage, origin: string, port: BridgePort): void {
   adoptingLease = false;
   clearRetryTimers();
   // If this was a pairing-only tab that fell back to owning the connection,
@@ -1129,7 +1140,7 @@ export async function retryConnectedDice(): Promise<void> {
     toast(
       error instanceof Error
         ? error.message
-        : "Retry Connected Dice from the Owlbear extension popover.",
+        : "Retry Connected Dice from the Malice extension in Owlbear.",
     );
   }
 }
@@ -1143,7 +1154,7 @@ export async function setConnectedDiceGmOnly(gmOnly: boolean): Promise<void> {
     toast(
       error instanceof Error
         ? error.message
-        : "Toggle private rolls from the Owlbear extension popover.",
+        : "Toggle private rolls from the Malice extension in Owlbear.",
     );
   }
 }
@@ -1343,6 +1354,7 @@ export function connectFromSite(room: string, extension: string): void {
 }
 
 export async function disconnectOwlbear(): Promise<void> {
+  tabLink?.pause();
   siteLink?.stop();
   const active = connection;
   if (active) {
@@ -1498,11 +1510,70 @@ export function initOwlbearIntegration(): void {
   if (!relay && initialPairing.awaiting) {
     log("Tab hand-off is unavailable in this browser; this tab will keep the connection.");
   }
+  followOtherTabs();
   installSyncDriver();
+  startTabLink();
   // Wait for the relay probe so a pairing tab knows whether to answer the
   // popover itself or hand the connection to an already-open tab.
   void pairingGate().then(announceReady);
   log("Owlbear integration ready. Waiting for the companion extension.");
+}
+
+/** Link to an open Owlbear room by itself, where the extension was allowed to. */
+function startTabLink(): void {
+  if (typeof BroadcastChannel === "undefined" || !navigator.locks) return;
+  tabLink = createTabLink({
+    channel: new BroadcastChannel(AUTO_LINK_CHANNEL),
+    locks: navigator.locks,
+    isFocused: () => document.hasFocus(),
+    canJoin: () =>
+      !connection &&
+      !adoptingLease &&
+      !pendingApprovalEntry &&
+      !owlbearAwaitingPair.value &&
+      owlbearConnection.value.status !== "connecting",
+    onClaim: () => sync.markHandover(),
+    onUnclaimed: () => sync.dropHandover(),
+    settled: async () => {
+      const deadline = Date.now() + SETTLE_MS;
+      const unsettled = () =>
+        owlbearBusy.value ||
+        sync.hasUnsentUpdates() ||
+        (connection !== null &&
+          ["connecting", "synchronizing"].includes(owlbearConnection.value.status));
+      await sync.sendNow();
+      while (unsettled() && Date.now() < deadline)
+        await new Promise((resolve) => setTimeout(resolve, 40));
+    },
+    adopt: (port, sessionId, token) => {
+      owlbearLinksItself.value = true;
+      siteLink?.stop();
+      sessionLease?.clear();
+      refreshPersistedStore();
+      adoptConnectionPort(
+        {
+          protocol: PROTOCOL_NAME,
+          version: PROTOCOL_VERSION,
+          type: HELLO_MESSAGE_TYPE,
+          sessionId,
+          pairingToken: token,
+          extensionVersion: "",
+        },
+        pageOrigin(),
+        port,
+      );
+    },
+    release: (reason, lost) => connection?.client.close(reason, lost ? "lost" : "disconnected"),
+    onRooms: (rooms) => {
+      owlbearRooms.value = rooms;
+    },
+  });
+  window.addEventListener("focus", () => tabLink?.focus());
+}
+
+/** Link to a room the Director picked, including one they disconnected from. */
+export function linkOwlbearRoom(boot: string): void {
+  tabLink?.choose(boot);
 }
 
 /** Tell the extension popover that this newly opened window is listening. */
@@ -1541,6 +1612,8 @@ export {
   owlbearLog,
   owlbearPanelOpen,
   owlbearPendingApproval,
+  owlbearLinksItself,
+  owlbearRooms,
   owlbearSelectedInstanceId,
   owlbearSelectionPulse,
   owlbearStore,

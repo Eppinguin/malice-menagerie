@@ -1,3 +1,4 @@
+import type { BridgePort } from "../../shared/obr/autoLink.ts";
 import {
   PROTOCOL_NAME,
   PROTOCOL_VERSION,
@@ -58,7 +59,7 @@ const WAKE_GRACE_MS = 15_000;
  * heartbeat turns a silent port into an explicit "connection lost" state.
  */
 export class BridgeClient {
-  private readonly port: MessagePort;
+  private readonly port: BridgePort;
   private readonly sessionId: string;
   private readonly handlers: BridgeClientHandlers;
   private readonly pending = new Map<string, Pending>();
@@ -70,7 +71,7 @@ export class BridgeClient {
   private closed = false;
   private started = false;
 
-  constructor(port: MessagePort, sessionId: string, handlers: BridgeClientHandlers) {
+  constructor(port: BridgePort, sessionId: string, handlers: BridgeClientHandlers) {
     this.port = port;
     this.sessionId = sessionId;
     this.handlers = handlers;
@@ -218,7 +219,7 @@ export class BridgeClient {
     } catch (error) {
       const reason = `Could not send ${envelope.type}: ${error instanceof Error ? error.message : "unknown error"}`;
       this.handlers.onLog(reason);
-      this.close(`${reason}. Open the extension and press Connect again.`, "lost");
+      this.close(`${reason}. Open the Malice extension in your room to reconnect.`, "lost");
     }
   }
 
@@ -236,7 +237,10 @@ export class BridgeClient {
     }
     this.lastCheck = now;
     if (now - this.lastSeen > LOST_AFTER_MS) {
-      this.close("Owlbear stopped responding. Open the extension and press Connect again.", "lost");
+      this.close(
+        "Owlbear stopped responding. Open the Malice extension in your room to reconnect.",
+        "lost",
+      );
       return;
     }
     this.lastPingSent = now;

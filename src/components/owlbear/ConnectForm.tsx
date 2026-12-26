@@ -3,7 +3,10 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import {
   connectFromSite,
   disconnectOwlbear,
+  linkOwlbearRoom,
   owlbearConnection,
+  owlbearLinksItself,
+  owlbearRooms,
   owlbearStore,
 } from "../../integration/controller.ts";
 import {
@@ -64,6 +67,13 @@ export function OwlbearConnectForm() {
   const manifestUrl = extensionOrigin(typedExtension) ? typedExtension : defaultManifestUrl();
   const waiting = owlbearConnection.value.status === "connecting";
 
+  // One open room links by itself. A choice is only needed after a Disconnect,
+  // or when several rooms are open.
+  const rooms = owlbearRooms.value;
+  const choices = waiting || (rooms.length === 1 && !rooms[0]!.paused) ? [] : rooms;
+
+  const linksItself = owlbearLinksItself.value;
+
   const copyManifest = async () => {
     try {
       await navigator.clipboard.writeText(manifestUrl);
@@ -114,21 +124,8 @@ export function OwlbearConnectForm() {
       </p>
     ) : null;
 
-  return (
-    <div class="owlbear-connect">
-      {waiting ? (
-        <button
-          class="secondary owlbear-connect-cancel"
-          type="button"
-          onClick={() => void disconnectOwlbear()}
-        >
-          Cancel connecting
-        </button>
-      ) : returning ? null : (
-        <p class="settings-lede">
-          Send this encounter's tokens to your map, then keep Stamina, conditions and turns in sync.
-        </p>
-      )}
+  const steps = (
+    <>
       <details class="owlbear-step" {...disclosureDetails("owlbear-install", !returning)}>
         <summary>Install the extension</summary>
         <div class="owlbear-step-body">
@@ -151,12 +148,67 @@ export function OwlbearConnectForm() {
         </div>
       </details>
       <section class="owlbear-step">
-        <h3>Connect from your room</h3>
+        <h3>Link your room</h3>
         <p class="settings-note">
-          Open the Malice extension in Owlbear Rodeo and press Connect. It opens Malice in a new
-          tab. Keep Malice and your room open while you play.
+          Open the Malice extension in your room and press Link Malice, then allow it when the
+          browser asks. From then on, Malice links by itself whenever both are open.
+        </p>
+        <p class="settings-note">
+          If the button says Connect instead, this browser can't link by itself. Connect opens
+          Malice in a new tab.
         </p>
       </section>
+    </>
+  );
+
+  return (
+    <div class="owlbear-connect">
+      {waiting ? (
+        <button
+          class="secondary owlbear-connect-cancel"
+          type="button"
+          onClick={() => void disconnectOwlbear()}
+        >
+          Cancel connecting
+        </button>
+      ) : returning || linksItself ? null : (
+        <p class="settings-lede">
+          Send this encounter's tokens to your map, then keep Stamina, conditions and turns in sync.
+        </p>
+      )}
+      {choices.length ? (
+        <section class="owlbear-room-choice">
+          <h3>{choices.length > 1 ? "Choose a room" : "Your room is open"}</h3>
+          <ul class="owlbear-rooms">
+            {choices.map((entry) => (
+              <li key={entry.boot}>
+                <span>{entry.label || "Owlbear room"}</span>
+                <button
+                  class="primary"
+                  type="button"
+                  aria-label={`Link ${entry.label || "this room"}`}
+                  onClick={() => linkOwlbearRoom(entry.boot)}
+                >
+                  Link
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : linksItself && !waiting ? (
+        <>
+          <p class="settings-lede">
+            Open your room in this browser and Malice links by itself. For a new room, turn on the
+            Malice extension there first.
+          </p>
+          <details class="settings-fold" {...disclosureDetails("owlbear-setup", false)}>
+            <summary>Set up again</summary>
+            <div class="owlbear-connect">{steps}</div>
+          </details>
+        </>
+      ) : (
+        steps
+      )}
       <details class="settings-fold" {...disclosureDetails("owlbear-room-link", linkDefault)}>
         <summary>Use a room link instead</summary>
         <form

@@ -9,6 +9,9 @@ import type {
 } from "../../../shared/obr/protocol.ts";
 
 const bridge = vi.hoisted(() => ({
+  tabLink: undefined as
+    | undefined
+    | { onClaim: () => void; adopt: (port: unknown, sessionId: string, token: string) => void },
   adopt: undefined as undefined | ((...args: unknown[]) => void),
   clients: [] as Array<{
     request: ReturnType<typeof vi.fn>;
@@ -103,6 +106,14 @@ vi.mock("../../../shared/obr/sessionLease.ts", () => ({
 }));
 vi.mock("../../../shared/obr/siteLink.ts", () => ({
   createSiteLink: () => ({ stop() {}, dispose() {} }),
+}));
+vi.mock("../tabLink.ts", () => ({
+  lastRoom: () => "",
+  createTabLink: (options: { channel: BroadcastChannel } & NonNullable<typeof bridge.tabLink>) => {
+    options.channel.close();
+    bridge.tabLink = options;
+    return { focus() {}, choose() {}, pause() {}, closed() {}, dispose() {} };
+  },
 }));
 vi.mock("../pairingRelay.ts", () => ({ openPairingRelay: () => null }));
 
@@ -256,6 +267,26 @@ it.each([true, false])(
     expect(send).not.toHaveBeenCalled();
   },
 );
+
+it("keeps an edit made in a tab before the link reaches it", async () => {
+  const { initOwlbearIntegration } = await import("../controller.ts");
+  const { mutateApp, state } = await import("../../store.ts");
+  vi.stubGlobal("navigator", { locks: {} });
+  initOwlbearIntegration();
+  bridge.tabLink!.onClaim();
+  mutateApp((app) => {
+    app.encounters[0]!.combat.instances[0]!.currentStamina = 6;
+  });
+  bridge.tabLink!.adopt({}, "session", "token");
+  await settle();
+  await vi.advanceTimersByTimeAsync(500);
+  expect(state.value.encounters[0]!.combat.instances[0]!.currentStamina).toBe(6);
+  const sent = bridge.clients[0]!.request.mock.calls.filter(
+    ([type]) => type === "UPDATE_COMBATANTS",
+  );
+  expect(sent).toHaveLength(1);
+  expect(sent[0]![1]).toMatchObject({ combatants: [{ instanceId: "a-1", currentStamina: 6 }] });
+});
 
 describe("controller synchronization", () => {
   it.each([false, true])(

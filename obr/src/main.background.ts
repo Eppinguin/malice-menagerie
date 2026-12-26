@@ -45,6 +45,8 @@ import { applyUpdates } from "./updates.ts";
 import { createBackgroundSiteLink, extensionOrigin } from "../../shared/obr/siteLink.ts";
 import { DEFAULT_MALICE_URL, MALICE_URL_STORAGE_KEY } from "./config.ts";
 import { openSessionLease } from "../../shared/obr/sessionLease.ts";
+import { createRoomLink, openAllowedChannel } from "./roomLink.ts";
+import type { BridgePort } from "../../shared/obr/autoLink.ts";
 import { registerExtensionWorker } from "./serviceWorker.ts";
 
 registerExtensionWorker();
@@ -58,6 +60,7 @@ let connected = false;
 let detail = "Not connected to Malice Menagerie.";
 let lastScene: SceneSummary | null = null;
 let siteLink: ReturnType<typeof createBackgroundSiteLink> | null = null;
+let roomLink: ReturnType<typeof createRoomLink> | null = null;
 let sessionLease: ReturnType<typeof openSessionLease> | null = null;
 let sessionLeaseFailed = false;
 let started = false;
@@ -98,7 +101,9 @@ function publish(status?: "connecting" | "connected" | "disconnected" | "error")
     detail,
     extensionVersion: EXTENSION_VERSION,
     scene: lastScene,
+    autoLink: roomLink?.state ?? "off",
   });
+  roomLink?.announce();
 }
 
 function setStatus(next: boolean, message: string): void {
@@ -170,6 +175,7 @@ const handlers: CommandHandlers = {
     };
   },
   async disconnect(): Promise<void> {
+    roomLink?.pause();
     siteLink?.stop();
     sessionLease?.clear();
     observer?.setEncounter(null);
@@ -323,6 +329,7 @@ const handlers: CommandHandlers = {
   onConnectionChange(next, message) {
     if (!next) {
       host = null;
+      roomLink?.released();
       observer?.setEncounter(null);
       dice?.cancelPending("Malice Menagerie disconnected.");
     }
@@ -351,7 +358,7 @@ function adopt(port: MessagePort, sessionId: string, pairingToken: string): void
   else adoptPort(port, sessionId, pairingToken);
 }
 
-function adoptPort(port: MessagePort, sessionId: string, pairingToken: string): void {
+function adoptPort(port: BridgePort, sessionId: string, pairingToken: string): void {
   dice?.cancelPending("Replaced by a new pairing.");
   host?.close("Replaced by a new pairing.");
   host = new BridgeHost({
@@ -422,6 +429,16 @@ function startWorker(roomId: string): void {
   window.addEventListener("pagehide", pagehideListener);
 }
 
+function allowedMaliceOrigin(): string | null {
+  try {
+    const stored = localStorage.getItem(MALICE_URL_STORAGE_KEY)?.trim();
+    const raw = stored || DEFAULT_MALICE_URL;
+    return extensionOrigin(raw.includes("://") ? raw : `https://${raw}`);
+  } catch {
+    return extensionOrigin(DEFAULT_MALICE_URL);
+  }
+}
+
 function start(roomId: string): void {
   activeRoomId = roomId;
   sessionLease = openSessionLease({
@@ -453,15 +470,7 @@ function start(roomId: string): void {
     roomId,
     isConnected: () => connected,
     manageRecovery: () => sessionLease === null || sessionLeaseFailed,
-    allowedOrigin: () => {
-      try {
-        const stored = localStorage.getItem(MALICE_URL_STORAGE_KEY)?.trim();
-        const raw = stored || DEFAULT_MALICE_URL;
-        return extensionOrigin(raw.includes("://") ? raw : `https://${raw}`);
-      } catch {
-        return extensionOrigin(DEFAULT_MALICE_URL);
-      }
-    },
+    allowedOrigin: allowedMaliceOrigin,
     extensionVersion: EXTENSION_VERSION,
     adopt,
     disconnect: () => {
@@ -471,6 +480,21 @@ function start(roomId: string): void {
       host = null;
       setStatus(false, "Disconnected.");
     },
+  });
+  roomLink = createRoomLink({
+    roomId,
+    // The shared channel only reaches Malice at this same address.
+    openChannel: async () =>
+      allowedMaliceOrigin() === window.location.origin ? openAllowedChannel() : null,
+    adopt: (port, sessionId, pairingToken) => {
+      siteLink?.stop();
+      sessionLease?.clear();
+      adoptPort(port, sessionId, pairingToken);
+    },
+    onLeave: () => host?.close("Malice Menagerie closed."),
+    hasConnection: () => host !== null,
+    label: () => lastScene?.label ?? "",
+    onState: () => publish(),
   });
   observer = new SceneObserver({
     emit: (type, payload) => host?.emit(type as Parameters<BridgeHost["emit"]>[0], payload),
@@ -553,11 +577,17 @@ function start(roomId: string): void {
         case "STATUS_REQUEST":
           publish();
           return;
+        case "AUTO_LINK":
+          void roomLink?.resume().then((opened) => {
+            if (!opened) roomBus.postMessage({ type: "AUTO_LINK_FAILED" });
+          });
+          return;
         case "DISCONNECT":
+          roomLink?.pause();
           siteLink?.stop();
           sessionLease?.clear();
           observer?.setEncounter(null);
-          host?.close("Disconnected from the extension popover.");
+          host?.close("Disconnected in Owlbear.");
           host = null;
           connected = false;
           detail = "Disconnected.";
@@ -583,6 +613,8 @@ function stop(): void {
   }
   siteLink?.dispose();
   siteLink = null;
+  roomLink?.dispose();
+  roomLink = null;
   sessionLease?.clear();
   sessionLease?.close();
   sessionLease = null;

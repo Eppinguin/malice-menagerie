@@ -98,7 +98,20 @@ headers, iframe sandbox, login redirects, or bot protection.
 10. Disable the worker or delay a reload beyond its lifetime. Report connection
     loss and allow pairing again; never report Synchronized from cached metadata.
 
-## Phase 1 — pairing and reconnection
+## Phase 1a — automatic link (Chrome, official address)
+
+1. Open Malice, then your room. In the extension, press **Link Malice** and allow
+   the browser's request. Malice connects; no tab opens or closes.
+2. Reload the room, then Malice. Each time they link again without a click.
+3. Close Malice and open it again. It links without a click.
+4. Open a second Malice tab and change a linked monster's Stamina there at once.
+   The token follows, and the first tab shows the same value.
+5. Close the tab in use. The other one takes over.
+6. Press **Disconnect** and reload both. They stay apart until you press **Link
+   Malice**, or **Link** in Settings → Owlbear Rodeo.
+7. Block the permission. The extension explains it and offers **Connect**.
+
+## Phase 1 — pairing and reconnection (fallback)
 
 1. Open Malice once at the address configured in the popover.
 2. In Owlbear, press **Connect**. Malice opens in the named window and the

@@ -1,7 +1,9 @@
 import { signal } from "@preact/signals";
 import { activeEncounter, toast } from "../store.ts";
 import type { ConnectionStatus } from "./client.ts";
+import { lastRoom, type OpenRoom } from "./tabLink.ts";
 import {
+  INTEGRATION_STORAGE_KEY,
   alignMappingsAfterRestart,
   encounterSyncSummary,
   loadIntegration,
@@ -54,6 +56,10 @@ export interface PendingPairingApproval {
 /** Tokens in Rings that Malice didn't send, in the scene they were seen in.
     Null until a companion that reports them has done so. */
 export const owlbearTurnTokens = signal<{ sceneId: string; tokens: TurnToken[] } | null>(null);
+/** Owlbear rooms open in this browser that can link without a new tab. */
+export const owlbearRooms = signal<OpenRoom[]>([]);
+/** Malice has linked by itself in this browser, so a closed room needs no steps. */
+export const owlbearLinksItself = signal(Boolean(lastRoom()));
 export const owlbearPanelOpen = signal(false);
 /** Which page of Settings is showing. Owlbear lives one step in from the first page. */
 export const settingsPage = signal<"home" | "owlbear">("home");
@@ -129,6 +135,16 @@ export function syncLinkedInstancesCount(): void {
   if (owlbearConnection.peek().linkedInstances !== linkedInstances) {
     setConnection({ linkedInstances });
   }
+}
+
+/** Tabs share one record of which tokens are linked. Follow the one that writes it. */
+export function followOtherTabs(): void {
+  window.addEventListener("storage", (event) => {
+    if (event.key !== INTEGRATION_STORAGE_KEY || !event.newValue) return;
+    const current = { ...owlbearStore.peek(), log: [] };
+    const fresh = { ...loadIntegration(), log: [] };
+    if (JSON.stringify(fresh) !== JSON.stringify(current)) owlbearStore.value = fresh;
+  });
 }
 
 function clearLogSaveTimer(): void {

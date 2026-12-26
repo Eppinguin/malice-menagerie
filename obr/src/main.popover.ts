@@ -34,6 +34,7 @@ import {
   bridgeChannelName,
   bridgeWorkerUrl,
 } from "./config.ts";
+import { requestLinkAccess, supportsRoomLink, type RoomLinkState } from "./roomLink.ts";
 import { registerExtensionWorker } from "./serviceWorker.ts";
 
 registerExtensionWorker();
@@ -251,6 +252,9 @@ interface Pairing {
 }
 
 let pairing: Pairing | null = null;
+let autoLink: RoomLinkState = "off";
+/** The browser refused the automatic link, so Connect opens Malice instead. */
+let linkRefused = false;
 let backgroundReady = false;
 let connected = false;
 let roomId = "";
@@ -259,10 +263,54 @@ let workerPort: MessagePort | null = null;
 let workerError: string | null = null;
 let handoffTimer: ReturnType<typeof setTimeout> | undefined;
 
-function setIdleStatus(detail = "Connect to send your encounter to this scene."): void {
+/** Linking by itself only reaches Malice at the extension's own address. */
+function canLink(): boolean {
+  return !linkRefused && supportsRoomLink() && maliceUrl()?.origin === window.location.origin;
+}
+
+function setIdleStatus(detail?: string): void {
+  const ready = canLink() && autoLink === "ready";
   dot.dataset["status"] = "disconnected";
-  statusText.textContent = "Not connected";
-  statusDetail.textContent = detail;
+  statusText.textContent = ready ? "Ready to link" : "Not connected";
+  statusDetail.textContent = ready
+    ? "Open Malice in this browser. It links by itself."
+    : (detail ??
+      (!canLink()
+        ? "Connect opens Malice in a new tab and links it to this scene."
+        : autoLink === "paused"
+          ? "You disconnected this room. Link it again when you’re ready."
+          : "Your browser asks once. After that, Malice links by itself."));
+  renderConnect();
+}
+
+function renderConnect(): void {
+  const ready = canLink() && autoLink === "ready";
+  connectButton.hidden = ready || connected;
+  connectButton.textContent = pairing ? "Connecting…" : canLink() ? "Link Malice" : "Connect";
+  openButton.className = ready ? "primary" : "secondary";
+}
+
+async function linkMalice(): Promise<void> {
+  setError(null);
+  connectButton.disabled = true;
+  try {
+    const access = await requestLinkAccess();
+    if (!access?.BroadcastChannel) throw new Error("No shared channel");
+    saveUrl();
+    bridge?.postMessage({ type: "AUTO_LINK" });
+  } catch {
+    refuseLink();
+  } finally {
+    connectButton.disabled = connected;
+  }
+}
+
+function refuseLink(): void {
+  linkRefused = true;
+  renderConnect();
+  setError(
+    "The browser didn’t allow the link. If it never asked, open Malice once, then reopen this panel and try again. Or press Connect to open Malice in a new tab.",
+  );
 }
 
 function bridgeHandler(): void {
@@ -293,7 +341,15 @@ function bridgeHandler(): void {
       bridge?.postMessage({ type: "DICE_STATUS_REQUEST" });
       return;
     }
+    if (record["type"] === "AUTO_LINK_FAILED") {
+      refuseLink();
+      return;
+    }
     if (record["type"] !== "STATUS") return;
+    autoLink =
+      record["autoLink"] === "ready" || record["autoLink"] === "paused"
+        ? record["autoLink"]
+        : "off";
     const status = String(record["status"] ?? "disconnected");
     const detail = String(record["detail"] ?? "");
     // Ignore an early idle STATUS reply while the user is actively pairing.
@@ -317,10 +373,12 @@ function bridgeHandler(): void {
             ? "Connection problem"
             : "Not connected";
     const scene = record["scene"] as { label?: string } | null | undefined;
-    statusDetail.textContent = [detail, scene?.label].filter(Boolean).join(" · ");
+    statusDetail.textContent = [connected ? "" : detail, scene?.label].filter(Boolean).join(" · ");
     // A stale "connecting" from an abandoned pairing must not lock the button;
     // pressing Connect replaces the pending host anyway.
     connectButton.disabled = connected || pairing !== null;
+    if (status === "disconnected" && errorBox.hidden) setIdleStatus();
+    renderConnect();
     renderServer();
     disconnectButton.hidden =
       status !== "connected" && !(status === "connecting" && pairing === null);
@@ -351,7 +409,7 @@ function setError(message: string | null): void {
   if (message) {
     dot.dataset["status"] = "error";
     statusText.textContent = "Could not connect";
-    statusDetail.textContent = "Follow the steps below, then try Connect again.";
+    statusDetail.textContent = "See below, then try again.";
   } else if (!connected && pairing === null && dot.dataset["status"] === "error") {
     setIdleStatus();
   }
@@ -391,7 +449,7 @@ function focusInvalidServerUrl(): void {
 
 function stopPairing(): void {
   connectButton.disabled = connected;
-  connectButton.textContent = "Connect";
+  connectButton.textContent = canLink() ? "Link Malice" : "Connect";
   cancelButton.hidden = true;
   if (pairing) {
     if (pairing.readyTimer !== undefined) clearInterval(pairing.readyTimer);
@@ -546,7 +604,10 @@ window.addEventListener("message", (event) => {
   sendHello(pairing);
 });
 
-connectButton.addEventListener("click", startPairing);
+connectButton.addEventListener("click", () => {
+  if (canLink()) void linkMalice();
+  else startPairing();
+});
 
 cancelButton.addEventListener("click", () => {
   stopPairing();

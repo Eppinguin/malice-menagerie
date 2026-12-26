@@ -1,6 +1,7 @@
 import {
   owlbearBusy,
   owlbearConnection,
+  owlbearLinksItself,
   owlbearPanelOpen,
   owlbearPendingApproval,
   owlbearStore,
@@ -93,6 +94,8 @@ export function OwlbearSendButton() {
   if (connection.status === "disconnected") return null;
   const connected = connection.status === "connected";
   const busy = owlbearBusy.value;
+  // It links again by itself, so there is nothing to press.
+  const closed = connection.status === "lost" && owlbearLinksItself.value;
   const awaitingApproval = owlbearPendingApproval.value !== null;
   const syncing = !busy && connection.status === "synchronizing";
   const pending = busy || syncing;
@@ -118,7 +121,9 @@ export function OwlbearSendButton() {
             ? "Synced"
             : connected
               ? "Send tokens"
-              : "Reconnect Owlbear";
+              : closed
+                ? "Owlbear closed"
+                : "Reconnect Owlbear";
   const disabled =
     !awaitingApproval &&
     (pending || connecting || (connected && (!connection.scene?.sceneReady || !hasRoster)));

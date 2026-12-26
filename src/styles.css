@@ -9513,6 +9513,33 @@ body.dragging-encounter-entry .monster-library::before {
 .owlbear-field input[aria-invalid="true"] {
   border-color: var(--down);
 }
+.owlbear-room-choice {
+  display: grid;
+  gap: 8px;
+  padding: 14px 0 6px;
+}
+.owlbear-room-choice h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.owlbear-rooms {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.owlbear-rooms li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.owlbear-rooms li + li {
+  margin-top: 8px;
+}
+.owlbear-rooms span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .owlbear-manifest-row {
   display: flex;
   align-items: center;

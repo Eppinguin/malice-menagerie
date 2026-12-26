@@ -87,6 +87,11 @@ export function createOutboundSync(options: {
   let heroTurnsTimer: ReturnType<typeof setTimeout> | undefined;
   let heroTurnFailures = 0;
 
+  /** What Owlbear already had when the Director came to this tab, so that an
+      edit made before the link arrives here counts as unsent, not outdated. */
+  let handover: { encounterId: string; stamps: Map<string, OutboundStamp>; turns: string } | null =
+    null;
+
   // A reconnect may replace the transport, but it must not replace local edits.
   // Separate baselines also prevent edits from leaking into another scene.
   const outboundScopes = new Map<string, Map<string, OutboundStamp>>();
@@ -166,6 +171,37 @@ export function createOutboundSync(options: {
       target.updatedAt = Date.now();
     });
     if (lost.length) toast(`${lost.join(", ")} lost ${lost.length > 1 ? "their" : "its"} captain`);
+  }
+
+  function stampOf(instance: CombatInstance): OutboundStamp {
+    return {
+      ...(instance.kind === "minion-squad" ? {} : { conditions: [...instance.conditions] }),
+      stamina: instance.currentStamina,
+      maxStamina: instance.maxStamina,
+      individualStamina: stampIndividualStamina(instance),
+      name: instance.name,
+      groupId: instance.groupId,
+      statblock: stampStatblock(instance),
+      revision: revisionCounter,
+      dirty: false,
+    };
+  }
+
+  function turnsOf(encounter: Encounter): string {
+    const { round, instances } = encounter.combat;
+    return JSON.stringify([
+      round,
+      instances.map((entry) => [entry.id, entry.groupId, entry.turns, entry.turnsTaken]),
+    ]);
+  }
+
+  function markHandover(): void {
+    const encounter = activeEncounter();
+    handover = {
+      encounterId: encounter.id,
+      stamps: new Map(encounter.combat.instances.map((entry) => [entry.id, stampOf(entry)])),
+      turns: turnsOf(encounter),
+    };
   }
 
   function markInitiativeNeedsSync(): void {
@@ -300,6 +336,12 @@ export function createOutboundSync(options: {
     if (initiative.encounterId !== encounter.id || (active && initiativeSendingFor === active))
       return;
     if (!initial && initiativeNeedsSync) return;
+    if (initial && handover) {
+      const changedHere =
+        handover.encounterId === encounter.id && handover.turns !== turnsOf(encounter);
+      handover = null;
+      if (changedHere) return markInitiativeNeedsSync();
+    }
     const scope = `${active?.sessionId}:${activeSceneId()}:${encounter.id}`;
     if (
       initiativeScope === scope &&
@@ -425,6 +467,10 @@ export function createOutboundSync(options: {
     const target = states.find((entry) => entry.id === encounter.id);
     if (!target) return;
     const outbound = outboundFor(target.id);
+    if (handover?.encounterId === target.id) {
+      for (const [id, stamp] of handover.stamps) outbound.set(id, stamp);
+      handover.stamps.clear();
+    }
     // Re-enable any updates previously deferred after a partial apply now that
     // the scene snapshot has refreshed.
     for (const stamp of outbound.values()) {
@@ -715,19 +761,7 @@ export function createOutboundSync(options: {
       const mapping = mappings.get(instance.id);
       if (!mapping) continue;
       const isSquad = instance.kind === "minion-squad";
-      const statblock = stampStatblock(instance);
-      const individualStamina = stampIndividualStamina(instance);
-      const next: OutboundStamp = {
-        ...(isSquad ? {} : { conditions: [...instance.conditions] }),
-        stamina: instance.currentStamina,
-        maxStamina: instance.maxStamina,
-        individualStamina,
-        name: instance.name,
-        groupId: instance.groupId,
-        statblock,
-        revision: revisionCounter,
-        dirty: false,
-      };
+      const next = stampOf(instance);
       const previous = outbound.get(instance.id);
       if (previous?.dirty && !previous.deferredRetry) dirty = true;
       if (!previous) {
@@ -1001,6 +1035,31 @@ export function createOutboundSync(options: {
       initiativeBaseline = null;
     },
     clearAllTimers,
+    /** Edits made here that Owlbear has not been sent yet. */
+    hasUnsentUpdates: (): boolean =>
+      outboundReady &&
+      (diffTimer !== undefined ||
+        flushTimer !== undefined ||
+        heroTurnsTimer !== undefined ||
+        updatesSendingFor !== null ||
+        initiativeSendingFor !== null),
+    /** Send what is waiting now: browsers slow the timers of a tab in the background. */
+    async sendNow(): Promise<void> {
+      if (!outboundReady) return;
+      await flushInitiative();
+      clearTimeout(diffTimer);
+      diffTimer = undefined;
+      diffCurrentEncounter();
+      clearTimeout(flushTimer);
+      flushTimer = undefined;
+      clearTimeout(heroTurnsTimer);
+      heroTurnsTimer = undefined;
+      await Promise.all([flushUpdates(), flushHeroTurns()]);
+    },
+    markHandover,
+    dropHandover(): void {
+      handover = null;
+    },
     scheduleDiff,
     installSyncDriver,
     receiveInitiative,

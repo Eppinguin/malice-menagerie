@@ -1,3 +1,4 @@
+import type { BridgePort } from "../../shared/obr/autoLink.ts";
 import {
   PROTOCOL_VERSION,
   isBridgeEnvelope,
@@ -79,7 +80,7 @@ const HANDSHAKE_TIMEOUT_MS = 30_000;
  * until CONNECT has proved possession of the pairing token.
  */
 export class BridgeHost {
-  private readonly port: MessagePort;
+  private readonly port: BridgePort;
   private readonly sessionId: string;
   private readonly pairingToken: string;
   private readonly handlers: CommandHandlers;
@@ -95,7 +96,7 @@ export class BridgeHost {
   private readonly checkMs: number;
 
   constructor(options: {
-    port: MessagePort;
+    port: BridgePort;
     sessionId: string;
     pairingToken: string;
     handlers: CommandHandlers;

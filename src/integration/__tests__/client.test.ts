@@ -31,7 +31,7 @@ describe("BridgeClient liveness", () => {
     await vi.advanceTimersByTimeAsync(80_000);
     await failure;
     expect(client.isClosed).toBe(true);
-    expect(onStatus).toHaveBeenLastCalledWith("lost", expect.stringContaining("press Connect"));
+    expect(onStatus).toHaveBeenLastCalledWith("lost", expect.stringContaining("to reconnect"));
   });
 
   it("probes after sleep instead of dropping a port before queued replies arrive", () => {
@@ -50,7 +50,7 @@ describe("BridgeClient liveness", () => {
     });
     await expect(client.request("PING", {})).rejects.toThrow("Detached port");
     expect(client.isClosed).toBe(true);
-    expect(onStatus).toHaveBeenLastCalledWith("lost", expect.stringContaining("press Connect"));
+    expect(onStatus).toHaveBeenLastCalledWith("lost", expect.stringContaining("to reconnect"));
   });
 
   it("answers the background heartbeat and closes immediately on DISCONNECTED", () => {
@@ -94,7 +94,7 @@ describe("BridgeClient liveness", () => {
     vi.setSystemTime(Date.now() + 60_000);
     vi.advanceTimersByTime(5_000);
     expect(client.isClosed).toBe(true);
-    expect(onStatus).toHaveBeenLastCalledWith("lost", expect.stringContaining("press Connect"));
+    expect(onStatus).toHaveBeenLastCalledWith("lost", expect.stringContaining("to reconnect"));
   });
 
   it("removes message listeners from the port on close", () => {
